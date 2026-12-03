@@ -33,6 +33,10 @@ class PluginStateEvent
             return;
         }
         // 获取该插件菜单
+        if (empty($name) || !in_array($value, ['10', '20'], true)) {
+            return;
+        }
+        // 获取该插件菜单
         $menus = config("plugin.{$name}.menu", []);
         $menus = MenuChecked::menuTreeTo2D($menus);
         foreach ($menus as $item) {
