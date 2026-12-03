@@ -21,10 +21,21 @@ namespace plugin\xbCode\builder\Components\Form;
  * @method $this clearable(bool $value) 是否可清除
  * @method $this embed(bool $value) 是否内联模式
  * @method $this animation(bool $value) 是否启用游标动画
+ * @method $this crossDay(bool $value) 是否跨天选择
  * @method $this extraName(string $value) 结束字段名
  * @method $this popOverContainerSelector(string $value) 弹层挂载位置选择器
  */
 class InputTimeRange extends FormOptions
 {
     public string $type = 'input-time-range';
+
+    /**
+     * 构造函数
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public function __construct()
+    {
+        $this->crossDay(true);
+    }
 }

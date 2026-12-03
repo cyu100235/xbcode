@@ -68,7 +68,7 @@ return [
                     [
                         'title' => '文件管理',
                         'path' => 'UploadManage',
-                        'type' => '30',
+                        'type' => '10',
                         'icon' => '',
                         'params' => '',
                         'is_show' => '10',

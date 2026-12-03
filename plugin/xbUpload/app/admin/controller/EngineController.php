@@ -77,8 +77,8 @@ class EngineController extends XbController
                 ->query([
                     'name' => '${name}',
                 ]), [
-                    'content' => '是否确认检测该储存方式的配置与连通性？',
-                ])->success();
+                'content' => '是否确认检测该储存方式的配置与连通性？',
+            ])->success();
             $builder->addRightActionDialog('储存设置', Url::make('config')
                 ->query([
                     'name' => '${name}'

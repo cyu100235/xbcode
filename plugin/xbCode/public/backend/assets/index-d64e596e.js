@@ -1,0 +1,1 @@
+import{d as e,aT as n,a$ as s,a,c as u}from"./vendor/vue-0beef8f0.js";const d=e({name:"/redirect"}),m=e({...d,setup(_){const t=n(),o=s(),{redirect:r}=t.query,c=decodeURIComponent(r)||"/";return o.push(c),(p,l)=>(a(),u("div",null," 正在重定向... "))}});export{m as default};

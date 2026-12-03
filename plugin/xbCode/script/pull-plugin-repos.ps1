@@ -146,7 +146,7 @@ function Select-PluginsInteractive {
 }
 
 # ---------- 定位主仓库与插件目录 ----------
-$repo = (Invoke-Git -GitArgs @('rev-parse', '--show-toplevel')).Output
+$repo = ((Invoke-Git -GitArgs @('rev-parse', '--show-toplevel')).Output) -replace '/', '\'
 if ([string]::IsNullOrWhiteSpace($repo)) {
     throw '未能定位当前 git 仓库根目录'
 }
@@ -154,8 +154,13 @@ $gitDir = (Invoke-Git -GitArgs @('-C', $repo, 'rev-parse', '--absolute-git-dir')
 if ([string]::IsNullOrWhiteSpace($gitDir)) {
     throw '未能定位 git 目录'
 }
-$pluginRoot = Join-Path $repo 'plugin'
-if (-not (Test-Path -LiteralPath $pluginRoot)) {
+# 插件目录以脚本自身位置推导（本脚本位于 <插件根>/xbCode/script），
+# 因此插件根不一定在仓库根下（如插件位于 server/plugin 时也能正确定位）。
+$pluginRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+if (-not ($pluginRoot -and (Test-Path -LiteralPath (Join-Path $pluginRoot 'xbCode') -PathType Container))) {
+    $pluginRoot = Join-Path $repo 'plugin'
+}
+if (-not (Test-Path -LiteralPath $pluginRoot -PathType Container)) {
     throw "未找到插件目录：$pluginRoot"
 }
 
@@ -273,8 +278,22 @@ foreach ($name in $candidates) {
         }
 
         # ---------- 删除本地目录，用最新代码填充 ----------
-        Remove-Item -LiteralPath $dir -Recurse -Force
-        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        # 若脚本由 plugin/<name> 内的 npm 脚本（如 pull:all:plugin）启动，
+        # npm 与 powershell 的工作目录就停在该插件目录上；Windows 下这种目录
+        # 无法删除或改名（父进程仍持有句柄），但目录内的条目可以清除。
+        # 此时退化为「清空目录内容」，效果等价。
+        try {
+            Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop
+        }
+        catch {
+            Write-Host ("[{0}] 目录被占用（当前工作目录），改为清空内容后填充" -f $name) -ForegroundColor DarkYellow
+            foreach ($child in @(Get-ChildItem -LiteralPath $dir -Force)) {
+                Remove-Item -LiteralPath $child.FullName -Recurse -Force
+            }
+        }
+        if (-not (Test-Path -LiteralPath $dir)) {
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        }
         foreach ($item in $items) {
             Move-Item -LiteralPath $item.FullName -Destination $dir -Force
         }

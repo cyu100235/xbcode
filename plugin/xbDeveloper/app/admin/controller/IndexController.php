@@ -46,17 +46,19 @@ class IndexController extends XbController
             $builder->addHeaderDialog('从仓库创建', Url::make('clone'), [
                 'title' => '从仓库创建插件',
             ])->level('warning');
-            $builder->addHeaderConfirm('重建所有菜单', Url::make('recreateMenus'),[
+            $builder->addHeaderConfirm('重建所有菜单', Url::make('recreateMenus'), [
                 'content' => '是否确认重建所有插件菜单？',
             ])->danger();
 
+            // 表格列
             $builder->addColumnCard('plugin', '插件信息', [
                 'title' => 'title',
                 'subTitle' => 'desc',
-                'image' => 'preview',
+                'image' => 'preview_url',
             ]);
-            $builder->addColumn('name', '插件标识')->minWidth(200);
-            $builder->addColumn('version', '版本名称')->width(130)->align('center');
+            $builder->addColumn('name', '插件标识');
+            $builder->addColumn('version', '版本名称')
+                ->width(130)->align('center');
             $builder->addColumn('author', '开发者名称')->center();
             $builder->addColumnConfirm('icon', '重设图标', Url::make('icon')->query([
                 'name' => '${name}',
@@ -67,7 +69,8 @@ class IndexController extends XbController
             $builder->addColumnDialog('icon', '设置图标', Url::make('icon'), [
                 'btn_label' => '上传图标',
             ])->width(100);
-            $builder->addColumnDateTime('create_at', '创建时间')->width(160)->align('center');
+            $builder->addColumnDateTime('create_at', '创建时间')
+                ->width(160)->align('center');
 
             // 操作列
             $builder->setActionConfig('width', 210);
@@ -396,7 +399,7 @@ class IndexController extends XbController
         if (empty($name)) {
             return $this->fail('插件标识参数错误');
         }
-        $data = PluginsApi::make()->get($name);
+        $data = PluginsApi::make()->get($name, DevelopmentApi::SecurityDetailField);
         if (!request()->get('_replace')) {
             return $this->successRes($data);
         }

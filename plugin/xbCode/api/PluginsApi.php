@@ -529,6 +529,7 @@ class PluginsApi
             throw new Exception("{$name}插件预览图不存在");
         }
         $plugin['preview'] = "/app/{$plugin['name']}/preview.svg";
+        $plugin['preview_url'] = $this->previewUrl($plugin['name']);
         $plugin['preview_path'] = $previewPath;
         $plugin['plugin_path'] = $pluginPath;
         // 检测是否有readme文件

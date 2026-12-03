@@ -35,6 +35,7 @@ use plugin\xbCode\builder\Renders\crud\column\InlineColumn;
 use plugin\xbCode\builder\Renders\crud\column\DateTimeColumn;
 use plugin\xbCode\builder\Renders\crud\column\ProgressColumn;
 use plugin\xbCode\builder\Renders\crud\column\KeyValueColumn;
+use plugin\xbCode\builder\Renders\crud\column\StatusAdjustColumn;
 use plugin\xbCode\builder\Renders\crud\column\VueComponentColumn;
 use plugin\xbCode\builder\Renders\crud\column\ActionButtonColumn;
 
@@ -73,6 +74,7 @@ trait CrudLayout
     use DateTimeColumn;
     use ProgressColumn;
     use KeyValueColumn;
+    use StatusAdjustColumn;
     use VueComponentColumn;
     use ActionButtonColumn;
     use ActionButtonLayout;

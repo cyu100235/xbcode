@@ -43,7 +43,6 @@ class PluginsCreate
         'setting' => '设置目录',
         'setting/config' => '普通设置目录',
         'setting/tabs' => '选项卡设置目录',
-        'skills' => '技能目录，使用其他插件的接口目录',
     ];
 
     /**

@@ -255,6 +255,18 @@ class Menus
                 'path' => $value['path'],
             ];
             $model = AdminRule::where($where)->find();
+            // 顶级菜单可能被多个插件共用（如「通用管理」），归属其他插件时保留其原有属性，
+            // 仅复用该节点挂载当前插件的子菜单，避免安装时把共用顶级菜单覆盖成禁用状态
+            if ($model && $level === 0 && $model['plugin'] !== $name) {
+                if (!empty($value['children'])) {
+                    $children = array_map(function ($item) use ($model) {
+                        $item['pid'] = $model->id;
+                        return $item;
+                    }, $value['children']);
+                    static::install($children, $name, $level + 1);
+                }
+                continue;
+            }
             if ($model && empty($value['children'])) {
                 $model->save($value);
                 continue;

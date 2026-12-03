@@ -11,11 +11,14 @@
 namespace plugin\xbDeveloper\api;
 
 use Exception;
+use support\think\Db;
+use support\think\Cache;
 use plugin\xbCode\api\Menus;
 use plugin\xbCode\api\Mysql;
 use plugin\xbCode\api\DebugApi;
 use plugin\xbCode\api\PluginsApi;
 use plugin\xbCode\api\MenuChecked;
+use plugin\xbCode\app\model\AdminRule;
 
 /**
  * 开发辅助接口类
@@ -24,6 +27,26 @@ use plugin\xbCode\api\MenuChecked;
  */
 class DevelopmentApi
 {
+    /**
+     * 列表敏感字段
+     * @var array
+     */
+    const SecurityListField = [
+        'preview_path',
+        'plugin_path',
+        'composer',
+        'composer_list'
+    ];
+
+    /**
+     * 详情页敏感字段
+     * @var array
+     */
+    const SecurityDetailField = [
+        'preview_path',
+        'plugin_path'
+    ];
+
     /**
      * 创建实例
      * @return static
@@ -52,7 +75,8 @@ class DevelopmentApi
             $value['can_package'] = PatchPackageApi::make()->canPackage($value['name']) ? '20' : '10';
             // 是否可以推送仓库
             $value['can_push'] = DepositoryApi::make($value['name'])->isGitRepo() ? '20' : '10';
-            return $value;
+            // 移除列表敏感字段
+            return array_diff_key($value, array_flip(self::SecurityListField));
         }, $data);
         return $data;
     }
@@ -157,7 +181,7 @@ class DevelopmentApi
 
     /**
      * 重建所有插件菜单
-     * 清空菜单表并重置自增ID后，重新导入所有插件的菜单文件
+     * 清空菜单表并重置自增ID后，重新导入已安装且已启用插件的菜单文件
      * @throws Exception
      * @return void
      * @copyright 贵州积木云网络科技有限公司
@@ -168,7 +192,37 @@ class DevelopmentApi
         if (!DebugApi::status()) {
             throw new Exception('请先开启开发调试模式');
         }
-        Menus::recreate();
+        $pluginAPI = PluginsApi::make();
+        // 刷新插件缓存，确保安装与启用状态准确
+        $pluginAPI->getCache(true);
+        // 跳过未安装、未启用的插件
+        $allowPlugins = $pluginAPI->pluginNames('30');
+        if (empty($allowPlugins)) {
+            throw new Exception('没有已安装且已启用的插件，无法重建菜单');
+        }
+        // 获取菜单表名（含表前缀）
+        $table = (new AdminRule)->getTable();
+        // 清空菜单表，自增ID从1开始
+        Db::execute("TRUNCATE TABLE `{$table}`");
+        // 清除菜单字典缓存
+        Cache::delete('menu_title_dict');
+        // 获取所有插件菜单文件
+        $files = glob(base_path() . '/plugin/*/config/menu.php') ?: [];
+        foreach ($files as $file) {
+            // 解析菜单归属插件
+            $plugin = basename(dirname($file, 2));
+            if (!in_array($plugin, $allowPlugins, true)) {
+                continue;
+            }
+            $data = include $file;
+            if (empty($data)) {
+                continue;
+            }
+            // 处理菜单数据
+            $data = MenuChecked::resetField($data, 'state', '20');
+            // 导入菜单
+            Menus::install($data, $plugin);
+        }
     }
 
     /**

@@ -162,14 +162,33 @@ function Select-PluginsInteractive {
     }
 }
 
-# ---------- 定位主仓库根目录 ----------
-$repo = (Invoke-Git -GitArgs @('rev-parse', '--show-toplevel')).Output
+# ---------- 定位主仓库根目录与插件目录 ----------
+$repo = ((Invoke-Git -GitArgs @('rev-parse', '--show-toplevel')).Output) -replace '/', '\'
 if ([string]::IsNullOrWhiteSpace($repo)) {
     throw '未能定位当前 git 仓库根目录'
 }
-$pluginRoot = Join-Path $repo 'plugin'
-if (-not (Test-Path $pluginRoot)) {
+
+# 插件目录以脚本自身位置推导（本脚本位于 <插件根>/xbCode/script），
+# 因此插件根不一定在仓库根下（如插件位于 server/plugin 时也能正确定位）。
+$pluginRoot = ''
+$scriptPluginRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+if ($scriptPluginRoot -and (Test-Path -LiteralPath (Join-Path $scriptPluginRoot 'xbCode') -PathType Container)) {
+    $pluginRoot = $scriptPluginRoot
+}
+else {
+    $pluginRoot = Join-Path $repo 'plugin'
+}
+if (-not (Test-Path -LiteralPath $pluginRoot -PathType Container)) {
     throw "未找到插件目录：$pluginRoot"
+}
+
+# subtree split 的 --prefix 必须是相对仓库根的路径（统一用 / 分隔）。
+$pluginPrefix = ''
+if ($pluginRoot.StartsWith($repo, [StringComparison]::OrdinalIgnoreCase)) {
+    $pluginPrefix = ($pluginRoot.Substring($repo.Length).Trim('\', '/') -replace '\\', '/')
+}
+if ([string]::IsNullOrWhiteSpace($pluginPrefix)) {
+    throw "插件目录不在仓库内（仓库：$repo，插件目录：$pluginRoot）"
 }
 
 $stateDir = Join-Path (Join-Path $repo '.git') 'plugin-split-state'
@@ -231,8 +250,8 @@ Write-Host ""
 $summary = @()
 
 foreach ($name in $Plugins) {
-    $prefix = "plugin/$name"
-    $prefixPath = Join-Path $repo $prefix
+    $prefix = "$pluginPrefix/$name"
+    $prefixPath = Join-Path $pluginRoot $name
     if (-not (Test-Path $prefixPath)) {
         Write-Host ("[{0}] 跳过：目录不存在 {1}" -f $name, $prefix) -ForegroundColor Yellow
         $summary += [pscustomobject]@{ 插件 = $name; 提交数 = ''; 拆分提交 = ''; 结果 = '目录不存在' }
