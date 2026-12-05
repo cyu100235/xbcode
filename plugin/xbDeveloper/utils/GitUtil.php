@@ -118,6 +118,196 @@ class GitUtil
     }
     
     /**
+     * 将本地插件目录关联至远程仓库并推送代码
+     * 远程仓库可为空仓库，也可仅有 README.md、README.en.md 等初始化文件
+     * @param string $url 仓库地址
+     * @param string $dirPath 本地插件目录
+     * @param string $commit 提交信息
+     * @throws Exception
+     * @return string 推送分支名称
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function linkRepository(string $url, string $dirPath, string $commit = '')
+    {
+        self::verifyExec('exec');
+        if (!is_dir($dirPath)) {
+            throw new Exception('插件目录不存在');
+        }
+        if (is_dir($dirPath . '/.git') || is_file($dirPath . '/.git')) {
+            throw new Exception('插件目录已是Git仓库');
+        }
+        $dir = escapeshellarg($dirPath);
+        $remote = escapeshellarg($url);
+        // 获取仓库默认分支，空仓库返回空字符串
+        $branch = static::remoteBranch($url);
+        // 初始化本地仓库
+        static::runCommand("git init", $dir, '初始化Git仓库失败');
+        // 绑定远程仓库
+        static::runCommand("git remote add origin {$remote}", $dir, '绑定远程仓库失败');
+        if ($branch === '') {
+            // 空仓库：无提交记录，直接沿用本地默认分支
+            [$branch, $code] = static::execute("cd {$dir} && git symbolic-ref --short HEAD");
+            $branch = trim($branch);
+            if ($code !== 0 || $branch === '' || !preg_match('/^[0-9A-Za-z._\/-]+$/', $branch)) {
+                throw new Exception('获取仓库默认分支失败');
+            }
+        } else {
+            // 本地分支对齐远程默认分支后再合并提交记录
+            static::runCommand("git symbolic-ref HEAD refs/heads/{$branch}", $dir, '设置本地分支失败');
+            static::runCommand("git fetch origin", $dir, '拉取远程仓库失败');
+            static::runCommand("git reset -q --mixed FETCH_HEAD", $dir, '合并远程仓库失败');
+            // 远程仓库仅允许存在初始化说明文件，避免覆盖已有插件代码
+            $tree = static::runCommand("git ls-tree -r --name-only FETCH_HEAD", $dir, '读取远程仓库文件列表失败');
+            $files = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', trim($tree)) ?: [])));
+            $allowFiles = ['README.md', 'README.en.md'];
+            $unexpected = array_diff($files, $allowFiles);
+            if (!empty($unexpected)) {
+                throw new Exception('远程仓库已存在业务文件（' . implode('、', array_slice($unexpected, 0, 5)) . '），请改用「从仓库创建」');
+            }
+            // 恢复仓库独有文件（如 README.en.md），本地已存在文件保留本地内容
+            foreach ($files as $file) {
+                if (file_exists($dirPath . '/' . $file)) {
+                    continue;
+                }
+                static::runCommand("git checkout FETCH_HEAD -- " . escapeshellarg($file), $dir, "恢复远程文件 {$file} 失败");
+            }
+        }
+        // 未设置提交者身份时补充默认身份，避免无全局配置时提交失败
+        if (trim(static::execute("cd {$dir} && git config user.name")[0]) === '') {
+            static::runCommand("git config user.name xbCode", $dir, '设置提交者名称失败');
+        }
+        if (trim(static::execute("cd {$dir} && git config user.email")[0]) === '') {
+            static::runCommand("git config user.email xbcode@xbcode.net", $dir, '设置提交者邮箱失败');
+        }
+        // 暂存并提交插件代码
+        static::runCommand("git add -A", $dir, '暂存插件文件失败');
+        $message = $commit === '' ? 'feat: 初始化插件代码仓库' : $commit;
+        static::runCommand("git commit -m " . escapeshellarg($message), $dir, '提交插件代码失败');
+        // 推送至远程仓库
+        static::runCommand("git push -u origin {$branch}", $dir, '推送仓库失败');
+        return $branch;
+    }
+
+    /**
+     * 移除目录下的Git仓库信息（用于关联失败回滚）
+     * @param string $dirPath 目标目录
+     * @return void
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function removeRepository(string $dirPath)
+    {
+        $gitPath = $dirPath . '/.git';
+        if (!file_exists($gitPath) && !is_link($gitPath)) {
+            return;
+        }
+        if (is_dir($gitPath) && !is_link($gitPath)) {
+            static::removeDirectory($gitPath);
+            return;
+        }
+        unlink($gitPath);
+    }
+
+    /**
+     * 递归删除目录
+     * @param string $path 目录路径
+     * @return void
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    private static function removeDirectory(string $path)
+    {
+        $items = scandir($path) ?: [];
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+            $itemPath = "{$path}/{$item}";
+            if (is_dir($itemPath) && !is_link($itemPath)) {
+                static::removeDirectory($itemPath);
+                continue;
+            }
+            // Git对象文件为只读，需先恢复写权限再删除
+            if (!is_writable($itemPath)) {
+                @chmod($itemPath, 0666);
+            }
+            @unlink($itemPath);
+        }
+        if (!is_writable($path)) {
+            @chmod($path, 0777);
+        }
+        @rmdir($path);
+    }
+
+    /**
+     * 获取远程仓库默认分支，空仓库返回空字符串
+     * @param string $url 仓库地址
+     * @throws Exception
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function remoteBranch(string $url): string
+    {
+        [$output, $code] = static::execute("git ls-remote --symref " . escapeshellarg($url) . " HEAD");
+        if ($code !== 0) {
+            throw new Exception('无法访问Git仓库：' . trim($output));
+        }
+        // 空仓库无任何引用，输出为空
+        if (trim($output) === '') {
+            return '';
+        }
+        $branch = '';
+        if (preg_match('/^ref:\s+refs\/heads\/(\S+)\s+HEAD/m', $output, $match)) {
+            $branch = $match[1];
+        } elseif (preg_match('/refs\/heads\/(\S+)/', $output, $match)) {
+            $branch = $match[1];
+        }
+        if ($branch === '' || !preg_match('/^[0-9A-Za-z._\/-]+$/', $branch)) {
+            throw new Exception('无法识别仓库默认分支');
+        }
+        return $branch;
+    }
+
+    /**
+     * 在指定目录下执行命令
+     * @param string $command 命令
+     * @param string $dir 已转义的目录
+     * @param string $message 失败提示
+     * @throws Exception
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected static function runCommand(string $command, string $dir, string $message): string
+    {
+        [$output, $code] = static::execute("cd {$dir} && {$command}");
+        if ($code !== 0) {
+            $detail = trim($output);
+            throw new Exception($detail === '' ? $message : "{$message}：{$detail}");
+        }
+        return $output;
+    }
+
+    /**
+     * 执行命令并获取输出与退出码
+     * @param string $command 命令
+     * @throws Exception
+     * @return array [输出内容, 退出码]
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected static function execute(string $command): array
+    {
+        self::verifyExec('exec');
+        $lines = [];
+        $code = 0;
+        exec("{$command} 2>&1", $lines, $code);
+        return [implode("\n", $lines), (int) $code];
+    }
+
+    /**
      * 判断目标目录是否git仓库或子模块
      * @param string $dirPath
      * @return bool
@@ -131,7 +321,7 @@ class GitUtil
         }
         $name = basename($dirPath);
         $modulePath = base_path("/.git/modules/plugin/{$name}");
-        if (is_dir($dirPath . '/.git') || is_dir($modulePath)) {
+        if (is_dir($dirPath . '/.git') || is_file($dirPath . '/.git') || is_dir($modulePath)) {
             return true;
         }
         return false;

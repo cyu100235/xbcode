@@ -37,7 +37,9 @@ trait VueComponentColumn
         }
         /** @var TableColumn|Component */
         $component = $this->useCustomColumn(Component::class, $name, $label, $option);
-        $component->url($url, [], [], 'XbRemote');
+        // 前端注册的渲染器名为小写连字符 xb-remote（由 XbRemote 经驼峰转换而来），
+        // type 必须与其一致，否则 amis 按 type 匹配正则 (^|/)xb-remote$ 时会找不到渲染器。
+        $component->url($url, [], [], 'xb-remote');
         return $component;
     }
 
@@ -58,7 +60,9 @@ trait VueComponentColumn
         }
         /** @var TableColumn|Component */
         $component = $this->useCustomColumn(Component::class, $name, $label, $option);
-        $component->body($template, [], [], 'XbRender');
+        // 前端注册的渲染器名为小写连字符 xb-render（由 XbRender 经驼峰转换而来），
+        // type 必须与其一致，否则 amis 按 type 匹配正则 (^|/)xb-render$ 时会找不到渲染器。
+        $component->body($template, [], [], 'xb-render');
         return $component;
     }
 

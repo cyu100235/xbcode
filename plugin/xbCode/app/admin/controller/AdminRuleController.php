@@ -240,13 +240,11 @@ class AdminRuleController extends BaseController
                 ->required(true)
                 ->options(MenuTypeEnum::options())
                 ->description('请选择菜单类型'),
-            $builder->addRowRadioButton('method', '请求类型', 'GET')
-                ->required(true)
-                ->options(MethodEnum::options())
-                ->description('默认：GET请求类型'),
         ]);
-        // $builder->addRowGrid([
-        // ]);
+        $builder->addRowRadioButton('method', '请求类型', 'GET')
+            ->required(true)
+            ->options(MethodEnum::options())
+            ->description('默认：GET请求类型');
         $builder->addRowKeyValue('params', '附带参数')
             ->keyPlaceholder('键名称')
             ->valuePlaceholder('值参数');

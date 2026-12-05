@@ -19,6 +19,7 @@ use plugin\xbCode\api\DebugApi;
 use plugin\xbCode\api\PluginsApi;
 use plugin\xbCode\api\MenuChecked;
 use plugin\xbCode\app\model\AdminRule;
+use plugin\xbDeveloper\utils\GitUtil;
 
 /**
  * 开发辅助接口类
@@ -248,5 +249,71 @@ class DevelopmentApi
         }
         $debug = DebugApi::status();
         PluginsCreate::clone($data, $debug);
+    }
+
+    /**
+     * 空仓库创建：将本地未关联仓库的插件推送至远程仓库
+     * @param array $data 表单数据
+     * - `url` 仓库ssh地址
+     * - `name` 插件标识
+     * - `commit` 提交信息
+     * @throws Exception
+     * @return void
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public function link(array $data)
+    {
+        if (!DebugApi::status()) {
+            throw new Exception('请先开启开发调试模式');
+        }
+        if (empty($data)) {
+            throw new Exception('插件数据参数错误');
+        }
+        $name = (string) ($data['name'] ?? '');
+        if (empty($name)) {
+            throw new Exception('请选择插件标识');
+        }
+        // 插件信息以本地 plugins.json 为准
+        $file = base_path() . "/plugin/{$name}/plugins.json";
+        if (!is_file($file)) {
+            throw new Exception("插件 {$name} 不存在，请检查插件标识");
+        }
+        $plugin = json_decode((string) file_get_contents($file), true);
+        if (empty($plugin)) {
+            throw new Exception("插件 {$name} 信息文件解析失败");
+        }
+        $plugin['name'] = $name;
+        $plugin['url'] = (string) ($data['url'] ?? '');
+        $plugin['commit'] = (string) ($data['commit'] ?? '');
+        PluginsCreate::link($plugin, DebugApi::status());
+    }
+
+    /**
+     * 获取未关联Git仓库的插件选项
+     * @return array
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public function linkOptions()
+    {
+        $files = glob(base_path() . '/plugin/*/plugins.json') ?: [];
+        $data = [];
+        foreach ($files as $file) {
+            $name = basename(dirname($file));
+            // 跳过已关联仓库的插件
+            if (GitUtil::hasGitRepository(base_path("plugin/{$name}"))) {
+                continue;
+            }
+            $plugin = json_decode((string) file_get_contents($file), true);
+            if (empty($plugin['title'])) {
+                continue;
+            }
+            $data[] = [
+                'label' => "{$plugin['title']}（{$name}）",
+                'value' => $name,
+            ];
+        }
+        return $data;
     }
 }

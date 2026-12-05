@@ -36,9 +36,21 @@ class CronCycleEnum extends BaseEnum
         'unit' => '小时',
         'placeholder' => '小时数',
     ];
+    const STATE25 = [
+        'label' => '每 x 小时',
+        'value' => 'hour_multi',
+        'unit' => '小时',
+        'placeholder' => '小时数',
+    ];
     const STATE30 = [
         'label' => '每天',
         'value' => 'day',
+        'unit' => '天',
+        'placeholder' => '天数',
+    ];
+    const STATE35 = [
+        'label' => '每 x 天',
+        'value' => 'day_multi',
         'unit' => '天',
         'placeholder' => '天数',
     ];
@@ -53,6 +65,12 @@ class CronCycleEnum extends BaseEnum
         'value' => 'month',
         'unit' => '月',
         'placeholder' => '几号',
+    ];
+    const STATE55 = [
+        'label' => '每 x 月',
+        'value' => 'month_multi',
+        'unit' => '月',
+        'placeholder' => '月数',
     ];
     const STATE60 = [
         'label' => '每年',

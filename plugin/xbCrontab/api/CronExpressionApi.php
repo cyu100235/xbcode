@@ -169,19 +169,26 @@ class CronExpressionApi
 
     /**
      * 生成自定义Cron表达式
-     * @param string $cycleType 周期类型 (second/minute/hour/day/week/month/year)
+     * @param string $cycleType 周期类型 (second/minute/hour/hour_multi/day/day_multi/week/month/month_multi/year)
      * @param int $interval 间隔值
      * @param string $time 时间 (HH:MM格式)
      * @param int $weekday 星期几 (0-6，仅week类型使用)
+     * @param int $yearDay 每年几号 (仅year类型使用)
+     * @param array $extra 复合周期扩展参数（hour/minute/second/day）
      * @return array ['expression' => string, 'desc' => string]
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    public function buildCronExpression(string $cycleType, int $interval, string $time = '', int $weekday = 0, int $yearDay = 1): array
+    public function buildCronExpression(string $cycleType, int $interval, string $time = '', int $weekday = 0, int $yearDay = 1, array $extra = []): array
     {
         $timeParts = $time ? explode(':', $time) : [0, 0];
         $hour = intval($timeParts[0] ?? 0);
         $minute = intval($timeParts[1] ?? 0);
+        // 复合周期的扩展参数
+        $extraHour = max(0, min(23, intval($extra['hour'] ?? 0)));
+        $extraMinute = max(0, min(59, intval($extra['minute'] ?? 0)));
+        $extraSecond = max(0, min(59, intval($extra['second'] ?? 0)));
+        $extraDay = max(1, min(31, intval($extra['day'] ?? 1)));
         
         $expression = '';
         $desc = '';
@@ -207,6 +214,13 @@ class CronExpressionApi
                 $expression = "0 */{$interval} * * *";
                 $desc = "每{$interval}小时";
                 break;
+
+            case 'hour_multi':
+                // 每 X 小时 X 分 X 秒：6 位格式，秒/分固定，时按步长
+                $interval = max(1, min(23, $interval));
+                $expression = "{$extraSecond} {$extraMinute} */{$interval} * * *";
+                $desc = "每{$interval}小时{$extraMinute}分{$extraSecond}秒";
+                break;
                 
             case 'day':
                 // 间隔值为0或1时表示每天一次
@@ -217,6 +231,13 @@ class CronExpressionApi
                     $expression = "{$minute} {$hour} */{$interval} * *";
                     $desc = "每{$interval}天 {$hour}:" . str_pad($minute, 2, '0', STR_PAD_LEFT);
                 }
+                break;
+
+            case 'day_multi':
+                // 每 X 天 X 时 X 分 X 秒：6 位格式，秒/分/时固定，日按步长
+                $interval = max(1, min(31, $interval));
+                $expression = "{$extraSecond} {$extraMinute} {$extraHour} */{$interval} * *";
+                $desc = "每{$interval}天{$extraHour}时{$extraMinute}分{$extraSecond}秒";
                 break;
                 
             case 'week':
@@ -236,6 +257,13 @@ class CronExpressionApi
                 if ($time) {
                     $desc .= " {$hour}:" . str_pad($minute, 2, '0', STR_PAD_LEFT);
                 }
+                break;
+
+            case 'month_multi':
+                // 每 X 月 X 日 X 时 X 分 X 秒：6 位格式，日固定，月按步长
+                $interval = max(1, min(12, $interval));
+                $expression = "{$extraSecond} {$extraMinute} {$extraHour} {$extraDay} */{$interval} *";
+                $desc = "每{$interval}个月{$extraDay}号{$extraHour}时{$extraMinute}分{$extraSecond}秒";
                 break;
                 
             case 'year':
@@ -294,8 +322,32 @@ class CronExpressionApi
             }
             
             // 判断周期类型
+            // 6位格式 - 每X小时X分X秒: 秒=X, 分=X, 时=*/N
+            if ($count === 6 && ctype_digit((string) $second) && ctype_digit((string) $minute) && preg_match('/^\*\/[1-9]\d*$/', $hour) && $day === '*' && $month === '*' && $weekday === '*') {
+                $result['cycle_type'] = 'hour_multi';
+                $result['interval'] = intval(substr($hour, 2));
+                $result['minute'] = intval($minute);
+                $result['second'] = intval($second);
+            }
+            // 6位格式 - 每X天X时X分X秒: 秒=X, 分=X, 时=X, 日=*/N
+            elseif ($count === 6 && ctype_digit((string) $second) && ctype_digit((string) $minute) && ctype_digit((string) $hour) && preg_match('/^\*\/[1-9]\d*$/', $day) && $month === '*' && $weekday === '*') {
+                $result['cycle_type'] = 'day_multi';
+                $result['interval'] = intval(substr($day, 2));
+                $result['hour'] = intval($hour);
+                $result['minute'] = intval($minute);
+                $result['second'] = intval($second);
+            }
+            // 6位格式 - 每X月X日X时X分X秒: 秒=X, 分=X, 时=X, 日=X, 月=*/N
+            elseif ($count === 6 && ctype_digit((string) $second) && ctype_digit((string) $minute) && ctype_digit((string) $hour) && ctype_digit((string) $day) && preg_match('/^\*\/[1-9]\d*$/', $month) && $weekday === '*') {
+                $result['cycle_type'] = 'month_multi';
+                $result['interval'] = intval(substr($month, 2));
+                $result['day'] = intval($day);
+                $result['hour'] = intval($hour);
+                $result['minute'] = intval($minute);
+                $result['second'] = intval($second);
+            }
             // 6位格式 - 每N秒: 秒=*/N, 其他=*
-            if ($count === 6 && strpos($second, '*/') === 0 && $minute === '*' && $hour === '*' && $day === '*' && $month === '*' && $weekday === '*') {
+            elseif ($count === 6 && strpos($second, '*/') === 0 && $minute === '*' && $hour === '*' && $day === '*' && $month === '*' && $weekday === '*') {
                 $result['cycle_type'] = 'second';
                 $result['interval'] = intval(substr($second, 2));
             }
@@ -413,6 +465,22 @@ class CronExpressionApi
         if ($isExtended && $second !== '0' && $minute === '*' && $hour === '*' && $day === '*' && $month === '*' && $weekday === '*') {
             $secondInterval = strpos($second, '*/') === 0 ? substr($second, 2) : $second;
             return "每{$secondInterval}秒";
+        }
+
+        // 复合周期：每X小时X分X秒 / 每X天X时X分X秒 / 每X月X日X时X分X秒
+        if ($isExtended) {
+            $params = $this->parseCronToParams($expression);
+            switch ($params['cycle_type']) {
+                case 'hour_multi':
+                    return "每{$params['interval']}小时" . intval($params['minute'] ?? 0) . '分' . intval($params['second'] ?? 0) . '秒';
+                case 'day_multi':
+                    return "每{$params['interval']}天" . intval($params['hour'] ?? 0) . '时'
+                        . intval($params['minute'] ?? 0) . '分' . intval($params['second'] ?? 0) . '秒';
+                case 'month_multi':
+                    return "每{$params['interval']}个月" . intval($params['day'] ?? 1) . '号'
+                        . intval($params['hour'] ?? 0) . '时'
+                        . intval($params['minute'] ?? 0) . '分' . intval($params['second'] ?? 0) . '秒';
+            }
         }
         
         // 解析时间

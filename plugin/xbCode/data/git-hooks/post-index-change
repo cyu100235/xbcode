@@ -1,0 +1,3 @@
+#!/bin/sh
+# 索引写入后立即修正插件目录的 gitlink，逻辑见 gitlink-guard.sh
+exec sh "$(dirname "$0")/gitlink-guard.sh" "$@"

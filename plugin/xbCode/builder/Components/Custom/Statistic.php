@@ -21,9 +21,9 @@ use plugin\xbCode\builder\Components\BaseSchema;
  * @method $this decimalSeparator(string $value) 小数点符号
  * @method $this groupSeparator(string $value) 千分位标识符
  * @method $this precision(int|float $value) 数字精度
- * @method $this prefix(int|float $value) 数字的前缀
- * @method $this suffix(int|float $value) 数字的后缀
- * @method $this title(int|float $value) 数字标题
+ * @method $this prefix(string $value) 数字的前缀
+ * @method $this suffix(string $value) 数字的后缀
+ * @method $this title(string $value) 数字标题
  * @method $this valueStyle(string|array $value) 数字样式
  */
 class Statistic extends BaseSchema

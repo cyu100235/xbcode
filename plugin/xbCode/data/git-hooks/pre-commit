@@ -1,0 +1,3 @@
+#!/bin/sh
+# 兜底：索引在锁定状态下被写入时 post-index-change 无法修正，提交前再检查一次
+exec sh "$(dirname "$0")/gitlink-guard.sh" "$@"

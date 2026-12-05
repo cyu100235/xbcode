@@ -1,0 +1,3 @@
+# 钩子脚本必须保持 LF：Windows 上 core.autocrlf=true 会把 .sh 转成 CRLF，
+# 而 Git 用 sh 执行钩子，CRLF 会导致 “bad interpreter” 而静默失效。
+* text eol=lf

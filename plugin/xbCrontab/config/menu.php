@@ -24,7 +24,7 @@ return [
                 'children' => [
                     [
                         'title' => '定时任务列表',
-                        'path' => 'admin/Index/index',
+                        'path' => 'admin/Crontab/index',
                         'type' => '20',
                         'icon' => '',
                         'params' => '',
@@ -35,7 +35,7 @@ return [
                     ],
                     [
                         'title' => '添加定时任务',
-                        'path' => 'admin/Index/add',
+                        'path' => 'admin/Crontab/add',
                         'type' => '30',
                         'icon' => '',
                         'params' => '',
@@ -46,7 +46,7 @@ return [
                     ],
                     [
                         'title' => '修改定时任务',
-                        'path' => 'admin/Index/edit',
+                        'path' => 'admin/Crontab/edit',
                         'type' => '30',
                         'icon' => '',
                         'params' => '',
@@ -57,7 +57,7 @@ return [
                     ],
                     [
                         'title' => '删除定时任务',
-                        'path' => 'admin/Index/del',
+                        'path' => 'admin/Crontab/del',
                         'type' => '30',
                         'icon' => '',
                         'params' => '',
@@ -68,7 +68,7 @@ return [
                     ],
                     [
                         'title' => '立即执行定时任务',
-                        'path' => 'admin/Index/run',
+                        'path' => 'admin/Crontab/run',
                         'type' => '30',
                         'icon' => '',
                         'params' => '',
@@ -79,7 +79,7 @@ return [
                     ],
                     [
                         'title' => '导出定时任务',
-                        'path' => 'admin/Index/export',
+                        'path' => 'admin/Crontab/export',
                         'type' => '30',
                         'icon' => '',
                         'params' => '',

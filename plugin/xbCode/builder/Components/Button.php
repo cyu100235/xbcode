@@ -1,7 +1,6 @@
 <?php
 /**
  * 积木云渲染器
- *
  * @package  XbCode
  * @author   楚羽幽 <958416459@qq.com>
  * @license  Apache License 2.0
@@ -54,6 +53,7 @@ class Button extends BaseSchema
     public function primary(bool $text = false)
     {
         if ($text) {
+            $this->level('link');
             $this->className('text-primary');
         } else {
             $this->level('primary');
@@ -72,6 +72,7 @@ class Button extends BaseSchema
     public function secondary(bool $text = false)
     {
         if ($text) {
+            $this->level('link');
             $this->className('text-secondary');
         } else {
             $this->level('secondary');
@@ -90,6 +91,7 @@ class Button extends BaseSchema
     public function success(bool $text = false)
     {
         if ($text) {
+            $this->level('link');
             $this->className('text-success');
         } else {
             $this->level('success');
@@ -108,6 +110,7 @@ class Button extends BaseSchema
     public function warning(bool $text = false)
     {
         if ($text) {
+            $this->level('link');
             $this->className('text-warning');
         } else {
             $this->level('warning');
@@ -126,6 +129,7 @@ class Button extends BaseSchema
     public function danger(bool $text = false)
     {
         if ($text) {
+            $this->level('link');
             $this->className('text-danger');
         } else {
             $this->level('danger');
@@ -144,6 +148,7 @@ class Button extends BaseSchema
     public function light(bool $text = false)
     {
         if ($text) {
+            $this->level('link');
             $this->className('text-light');
         } else {
             $this->level('light');
@@ -161,6 +166,7 @@ class Button extends BaseSchema
     public function dark(bool $text = false)
     {
         if ($text) {
+            $this->level('link');
             $this->className('text-dark');
         } else {
             $this->level('dark');

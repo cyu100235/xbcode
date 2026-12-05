@@ -122,6 +122,16 @@ return [
                         'children' => []
                     ],
                     [
+                        'title' => '空仓库创建插件',
+                        'path' => 'admin/Index/cloneEmpty',
+                        'type' => '30',
+                        'icon' => '',
+                        'params' => '',
+                        'is_show' => '10',
+                        'is_system' => '20',
+                        'children' => []
+                    ],
+                    [
                         'title' => '推送插件代码',
                         'path' => 'admin/Index/push',
                         'type' => '30',

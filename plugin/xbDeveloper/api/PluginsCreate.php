@@ -272,6 +272,59 @@ class PluginsCreate
     }
 
     /**
+     * 空仓库创建：将本地已创建或已开发的插件关联至远程仓库
+     * @param array $data 插件数据
+     * @param bool $output 是否输出日志
+     * @throws Exception
+     * @return void
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function link(array $data, bool $output = false)
+    {
+        // 插件已存在，仅校验标识合法性与仓库地址
+        $name = (string) ($data['name'] ?? '');
+        if (empty($name) || !preg_match('/^[a-zA-Z][a-zA-Z0-9]*$/', $name)) {
+            throw new Exception('插件标识参数错误');
+        }
+        if (empty($data['url'])) {
+            throw new Exception('请填写插件仓库地址');
+        }
+        // 检测仓库地址格式
+        if (!preg_match('/^git@.*\.git$/', $data['url'])) {
+            throw new Exception('请填写正确的SSH格式仓库地址');
+        }
+        $pluginPath = base_path() . "/plugin/{$name}";
+        // 插件目录必须已存在，且尚未关联Git仓库
+        if (!is_dir($pluginPath)) {
+            throw new Exception('插件目录不存在，请改用「创建插件」');
+        }
+        if (GitUtil::hasGitRepository($pluginPath)) {
+            throw new Exception('该插件已关联Git仓库');
+        }
+        // 是否输出日志
+        static::$output = $output;
+        // 插件信息
+        static::$plugin = $data;
+        try {
+            // 关联仓库并推送代码
+            $branch = GitUtil::linkRepository($data['url'], $pluginPath, (string) ($data['commit'] ?? ''));
+        } catch (\Throwable $th) {
+            // 关联失败时移除Git仓库信息，避免插件残留半初始化状态
+            GitUtil::removeRepository($pluginPath);
+            throw $th;
+        }
+        static::outputLog("Link Repository {$data['url']} ({$branch})");
+        // 插件预览图不存在时基于模板生成
+        $previewPath = "{$pluginPath}/preview.svg";
+        if (!file_exists($previewPath)) {
+            PluginPreviewApi::make()->create($data);
+        }
+        // 刷新插件列表缓存
+        PluginsApi::make()->getCache(true);
+    }
+
+    /**
      * 数据验证
      * @param array $data
      * @throws Exception

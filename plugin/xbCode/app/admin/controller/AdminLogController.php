@@ -47,11 +47,12 @@ class AdminLogController extends BaseController
                     'content' => '确定要清空所有操作日志吗？此操作不可恢复！',
                 ])->danger();
             }
-            $builder->addFilterInput('username', '管理员账号');
-            $builder->addFilterInput('ip', '操作IP');
-            $builder->addFilterSelect('action', '操作类型')->options(LogActionEnum::options())->clearable(true);
-            $builder->addFilterSelect('result', '操作结果')->options(LogResultEnum::options())->clearable(true);
-            $builder->addFilterDateRange('create_at', '操作时间');
+            $builder->addFilterInput('filter_username', '管理员账号');
+            $builder->addFilterInput('filter_menu_title', '操作菜单');
+            $builder->addFilterInput('filter_ip', '操作IP');
+            $builder->addFilterSelect('filter_action', '操作类型')->options(LogActionEnum::options())->clearable(true);
+            $builder->addFilterSelect('filter_result', '操作结果')->options(LogResultEnum::options())->clearable(true);
+            $builder->addFilterDateRange('filter_create_at', '操作时间');
             $builder->addColumn('id', '序号')->width(80)->align('center');
             $builder->addColumn('username', '管理员账号')->width(130);
             $builder->addColumn('menu_title', '操作菜单')->width(140);
@@ -71,19 +72,22 @@ class AdminLogController extends BaseController
             return $this->successRes($builder);
         }
         $query = AdminLog::order('id desc');
-        if (($username = trim((string) $request->get('username', ''))) !== '') {
+        if (($username = trim((string) $request->get('filter_username', ''))) !== '') {
             $query->where('username', 'like', "%{$username}%");
         }
-        if (($ip = trim((string) $request->get('ip', ''))) !== '') {
+        if (($menuTitle = trim((string) $request->get('filter_menu_title', ''))) !== '') {
+            $query->where('menu_title', 'like', "%{$menuTitle}%");
+        }
+        if (($ip = trim((string) $request->get('filter_ip', ''))) !== '') {
             $query->where('ip', 'like', "%{$ip}%");
         }
-        if (in_array((string) $request->get('action', ''), LogActionEnum::getColumn('value'), true)) {
-            $query->where('action', (string) $request->get('action'));
+        if (in_array((string) $request->get('filter_action', ''), LogActionEnum::getColumn('value'), true)) {
+            $query->where('action', (string) $request->get('filter_action'));
         }
-        if (in_array((string) $request->get('result', ''), LogResultEnum::getColumn('value'), true)) {
-            $query->where('result', (string) $request->get('result'));
+        if (in_array((string) $request->get('filter_result', ''), LogResultEnum::getColumn('value'), true)) {
+            $query->where('result', (string) $request->get('filter_result'));
         }
-        $range = $request->get('create_at', '');
+        $range = $request->get('filter_create_at', '');
         if (is_string($range)) {
             $range = explode(',', $range);
         }

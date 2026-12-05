@@ -42,10 +42,13 @@ class IndexController extends XbController
 
             $builder->addHeaderDialog('创建插件', Url::make('create'), [
                 'title' => '创建插件',
-            ])->level('primary');
+            ])->primary();
             $builder->addHeaderDialog('从仓库创建', Url::make('clone'), [
                 'title' => '从仓库创建插件',
-            ])->level('warning');
+            ])->warning();
+            $builder->addHeaderDialog('空仓库创建', Url::make('cloneEmpty'), [
+                'title' => '从空仓库创建插件',
+            ])->dark();
             $builder->addHeaderConfirm('重建所有菜单', Url::make('recreateMenus'), [
                 'content' => '是否确认重建所有插件菜单？',
             ])->danger();
@@ -375,6 +378,48 @@ class IndexController extends XbController
         $builder->addRowAlert(<<<HTML
             <div>
                 <p>克隆仓库时，请确保仓库地址是SSH地址</p>
+                <p>
+                    <b>需要将以下密钥添加到仓库SSH密钥中</b>
+                </p>
+                <p>
+                    <code>{$idRsaContent}</code>
+                </p>
+            </div>
+            HTML);
+        $builder->setSaveMethod('POST');
+        return $this->successRes($builder);
+    }
+
+    /**
+     * 空仓库创建：将本地已创建的插件关联至空仓库
+     * @return \support\Response
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public function cloneEmpty()
+    {
+        if (request()->method() === 'POST') {
+            $data = request()->post();
+            DevelopmentApi::make()->link($data);
+            return $this->success('插件已关联仓库并推送完成');
+        }
+        $builder = XbForm::make();
+        $builder->addRowInput('url', '仓库地址')
+            ->required(true)
+            ->description('Git仓库地址，必须是SSH地址，可为空仓库或仅含README文件');
+        $builder->addRowSelect('name', '插件标识')
+            ->required(true)
+            ->searchable(true)
+            ->options(DevelopmentApi::make()->linkOptions())
+            ->description('仅列出本地已创建且尚未关联Git仓库的插件');
+        $builder->addRowTextarea('commit', '提交信息')
+            ->minRows(3)
+            ->placeholder('默认：feat: 初始化插件代码仓库');
+        $idRsaContent = IdRsaApi::make()->getIdRsaContent();
+        $builder->addRowAlert(<<<HTML
+            <div>
+                <p>操作会将本地插件代码初始化并推送至该仓库</p>
+                <p>仓库可为空仓库，也可仅包含 README.md、README.en.md 两个说明文件</p>
                 <p>
                     <b>需要将以下密钥添加到仓库SSH密钥中</b>
                 </p>
