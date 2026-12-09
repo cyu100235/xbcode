@@ -61,7 +61,6 @@ class PluginExport extends Command
         call_user_func([$class, $methodName], $name);
         $messageTypes = [
             'Sql' => '表结构',
-            'Dict' => '字典',
             'Menus' => '菜单',
             'Crontab' => '配置',
         ];

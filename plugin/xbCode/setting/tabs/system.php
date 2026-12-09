@@ -91,6 +91,13 @@ return [
                         ->suffix('分钟')
                         ->description('登录后超过该时间无任何操作将自动踢出登录，默认 60 分钟（1 小时），填 0 表示不限制')
                         ->get(),
+                    InputText::make()
+                        ->name('login_token_ttl_hours')
+                        ->label('登录令牌有效期')
+                        ->value(24)
+                        ->suffix('小时')
+                        ->description('后台登录令牌有效时长，单位：小时，默认 24；填 0 或留空按 24 处理，仅对之后登录的账号生效')
+                        ->get(),
                 ])->get(),
         ])
         ->get(),

@@ -1,3 +1,6 @@
 #!/bin/sh
 # 索引写入后立即修正插件目录的 gitlink，逻辑见 gitlink-guard.sh
-exec sh "$(dirname "$0")/gitlink-guard.sh" "$@"
+hookdir=$(dirname "$0")
+# 主脚本缺失时静默放行，避免每次 git 命令都输出 "No such file or directory"
+[ -f "$hookdir/gitlink-guard.sh" ] || exit 0
+exec sh "$hookdir/gitlink-guard.sh" "$@"

@@ -12,11 +12,8 @@ namespace plugin\xbCode\base\plugin;
 use support\think\Db;
 use plugin\xbCode\api\Menus;
 use plugin\xbCode\api\Mysql;
-use plugin\xbDict\api\DictApi;
 use plugin\xbCode\api\ConfigApi;
-use plugin\xbCode\api\PluginsApi;
 use plugin\xbCode\api\MenuChecked;
-use plugin\xbCrontab\api\CrontabApi;
 
 /**
  * 安装插件方法
@@ -68,51 +65,6 @@ trait InstallTrait
         $data = MenuChecked::resetField($data, 'state', '10');
         // 开始安装菜单
         Menus::install($data, $this->name);
-    }
-
-    /**
-     * 安装字典
-     * @return void
-     * @copyright 贵州积木云网络科技有限公司
-     * @author 楚羽幽 958416459@qq.com
-     */
-    protected function installDict()
-    {
-        // 检测是否安装插件
-        if (!class_exists('plugin\\xbDict\\api\\DictApi')) {
-            return;
-        }
-        // 开始安装字典数据
-        DictApi::installAction()->install($this->name);
-    }
-
-    /**
-     * 安装定时任务
-     * @return void
-     * @copyright 贵州积木云网络科技有限公司
-     * @author 楚羽幽 958416459@qq.com
-     */
-    protected function installCrontab()
-    {
-        // 获取定时任务文件
-        $file = base_path("/plugin/{$this->name}/config/crontab.php");
-        if (!file_exists($file)) {
-            return;
-        }
-        // 检测是否安装插件
-        if (!class_exists('plugin\xbCrontab\api\CrontabApi')) {
-            return;
-        }
-        // 检测定时任务数据表是否存在
-        if (!Mysql::hasTable('crontab')) {
-            return;
-        }
-        // 安装定时任务插件自身时，插件记录与启用状态尚未写入，跳过启用检测
-        if ($this->name !== 'xbCrontab' && !PluginsApi::make()->hasEnabled('xbCrontab')) {
-            return;
-        }
-        // 开始安装定时任务
-        CrontabApi::make()->install($this->name);
     }
 
     /**

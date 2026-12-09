@@ -170,10 +170,6 @@ abstract class BasePlugin
             $this->installConfig();
             // 安装菜单
             $this->installMenus();
-            // 安装字典
-            $this->installDict();
-            // 安装定时任务
-            $this->installCrontab();
         } catch (\Throwable $th) {
             // 尝试卸载插件数据
             try {
@@ -278,10 +274,6 @@ abstract class BasePlugin
             $this->uninstallConfig();
             // 删除菜单
             $this->uninstallMenus();
-            // 删除字典
-            $this->uninstallDict();
-            // 删除定时任务
-            $this->uninstallCrontab();
             // 删除数据库
             $this->uninstallSql();
         } catch (\Throwable $th) {

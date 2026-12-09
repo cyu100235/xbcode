@@ -12,10 +12,7 @@ namespace plugin\xbCode\base\plugin;
 use Exception;
 use plugin\xbCode\api\Mysql;
 use plugin\xbCode\api\Menus;
-use plugin\xbDict\api\DictApi;
-use plugin\xbCode\api\PluginsApi;
 use plugin\xbCode\app\model\Config;
-use plugin\xbCrontab\api\CrontabApi;
 
 /**
  * 插件卸载方法
@@ -55,72 +52,6 @@ trait UnInstallTrait
     {
         // 删除菜单
         Menus::uninstall($this->name);
-    }
-
-    /**
-     * 卸载字典
-     * @return void
-     * @copyright 贵州积木云网络科技有限公司
-     * @author 楚羽幽 958416459@qq.com
-     */
-    protected function unInstallDict()
-    {
-        // 检测是否安装插件
-        if(!class_exists(DictApi::class)){
-            return;
-        }
-        if (!PluginsApi::make()->installed('xbDict')) {
-            return;
-        }
-        if (!PluginsApi::make()->hasEnabled('xbDict')) {
-            return;
-        }
-        if (!Mysql::hasTable('dict')) {
-            return;
-        }
-        // 开始卸载字典数据
-        DictApi::installAction()->uninstall($this->name);
-    }
-
-    /**
-     * 卸载定时任务
-     * @return void
-     * @copyright 贵州积木云网络科技有限公司
-     * @author 楚羽幽 958416459@qq.com
-     */
-    protected function unInstallCrontab()
-    {
-        // 检测插件是否已安装
-        if (!PluginsApi::make()->installed('xbCrontab')) {
-            return;
-        }
-        // 检测插件是否启用
-        if (!PluginsApi::make()->hasEnabled('xbCrontab')) {
-            return;
-        }
-        // 检测表是否存在
-        if (!Mysql::hasTable('crontab')) {
-            return;
-        }
-        // 获取插件名称
-        $plugin = self::getCallPluginName();
-        // 获取字典文件
-        $file = base_path() . "/plugin/{$plugin}/config/crontab.php";
-        if (!file_exists($file)) {
-            return;
-        }
-        // 获取菜单数据
-        $data = include $file;
-        // 检测菜单数据
-        if (empty($data)){
-            return;
-        }
-        // 检测是否安装插件
-        if(!class_exists(CrontabApi::class)){
-            return;
-        }
-        // 开始卸载定时任务
-        CrontabApi::make()->uninstall($plugin);
     }
 
     /**

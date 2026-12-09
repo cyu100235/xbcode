@@ -29,12 +29,13 @@ use plugin\xbCode\app\model\AdminRole;
 class AdminSession
 {
     /**
-     * 会话有效期（秒），与登录令牌有效期保持一致
+     * 会话有效期默认值（秒），未配置时使用
+     * 比登录令牌有效期多 120 秒，保证会话登记不早于令牌失效
      * @var int
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    public const TTL = 86400 + 120;
+    public const DEFAULT_TTL = 86400 + 120;
 
     /**
      * 活跃时间刷新间隔（秒），避免逐请求写缓存
@@ -137,6 +138,42 @@ class AdminSession
     }
 
     /**
+     * 会话有效期（秒），读取「系统配置 - 登录配置」中的登录令牌有效期
+     * 配置单位为小时，未配置或 ≤0 时回退默认 24 小时；
+     * 在令牌有效期基础上多 120 秒，保证会话登记不早于令牌失效
+     * @return int
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function ttl(): int
+    {
+        // 登录配置独立保存在 login 分组，兼容历史数据仍存放在 system 分组
+        $configApi = ConfigApi::make('system');
+        $config = $configApi->get('login', []);
+        if (!is_array($config) || !array_key_exists('login_token_ttl_hours', $config)) {
+            $config = $configApi->get('system', []);
+        }
+        $hours = is_array($config) ? ($config['login_token_ttl_hours'] ?? 0) : 0;
+        $hours = (int) $hours;
+        if ($hours <= 0) {
+            $hours = 24;
+        }
+        return $hours * 3600 + 120;
+    }
+
+    /**
+     * 登录令牌有效期（秒），即会话有效期去掉额外的 120 秒缓冲
+     * 供 JWT 签发使用，下限 300 秒，避免配置过小导致登录即失效
+     * @return int
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function tokenTtl(): int
+    {
+        return max(300, static::ttl() - 120);
+    }
+
+    /**
      * 获取全部有效会话（按登录时间倒序）
      * 已超过空闲超时的会话不再展示
      * @return array
@@ -197,7 +234,7 @@ class AdminSession
             'single' => !empty($info['single']) ? '20' : '10',
             'login_time' => (int) ($info['login_time'] ?? $now),
             'last_time' => (int) ($info['last_time'] ?? $now),
-            'expire_time' => (int) ($info['expire_time'] ?? $now + static::TTL),
+            'expire_time' => (int) ($info['expire_time'] ?? $now + static::ttl()),
         ];
         static::save($sessions);
     }
@@ -302,7 +339,7 @@ class AdminSession
         if ($value === null) {
             $value = (string) AdminRole::where('id', $roleId)->value('is_single_login', '10');
             $value = $value === '20' ? '20' : '10';
-            Cache::set($key, $value, static::TTL);
+            Cache::set($key, $value, static::ttl());
         }
         return $value === '20';
     }
@@ -320,7 +357,7 @@ class AdminSession
         if ($roleId <= 0) {
             return;
         }
-        Cache::set(static::ROLE_PREFIX . $roleId, $single ? '20' : '10', static::TTL);
+        Cache::set(static::ROLE_PREFIX . $roleId, $single ? '20' : '10', static::ttl());
     }
 
     /**
@@ -391,6 +428,6 @@ class AdminSession
      */
     protected static function save(array $sessions)
     {
-        Cache::set(static::REGISTRY_KEY, $sessions, static::TTL);
+        Cache::set(static::REGISTRY_KEY, $sessions, static::ttl());
     }
 }

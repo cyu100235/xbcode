@@ -5,7 +5,7 @@
                 <div class="description">
                     <XbIcons icon="Upload" size="32" />
                     <div class="description-text">
-                        将插件压缩包拖到此处，或点击上传
+                        {{ t('将插件压缩包拖到此处，或点击上传') }}
                     </div>
                 </div>
             </el-upload>
@@ -46,23 +46,35 @@ export default {
                 onSuccess: (res) => {
                     if (res?.status === 0 && res?.data?.plugin) {
                         this.progress.plugin = res.data.plugin;
-                        this.addStep(res?.data?.text ?? '插件上传成功，开始解压...', 'upload', 'success')
+                        this.addStep(res?.data?.text ?? this.t('插件上传成功，开始解压...'), 'upload', 'success')
                         setTimeout(() => {
                             this.progress.step = 'unzip';
                             this.hanldeImport();
                         }, 500);
                     } else {
-                        this.addStep(res?.msg ?? '未知异常错误', 'fail', 'error')
+                        this.addStep(res?.msg ?? this.t('未知异常错误'), 'fail', 'error')
                     }
                 },
                 onError: () => {
-                    this.addStep('插件上传失败', 'fail', 'error')
+                    this.addStep(this.t('插件上传失败'), 'fail', 'error')
                 },
                 beforeUpload: () => {
-                    this.addStep('上传插件中...', 'upload')
+                    this.addStep(this.t('上传插件中...'), 'upload')
                 },
             },
         }
+    },
+    computed: {
+        // 当前语言标识：读取一次让下方 computed 依赖语言状态，切换语言后自动重算
+        locale() {
+            return this.$xbcode?.language?.locale ?? 'zh_CN'
+        },
+        // 翻译文案：读取 locale 建立响应式依赖，切换语言后 computed 自动重算
+        t() {
+            const translate = this.$xbcode?.t
+            this.locale
+            return (text) => (translate ? translate(text) : text)
+        },
     },
     mounted() {
     },
@@ -70,7 +82,7 @@ export default {
         hanldeImport() {
             const step = this.steps.find(item => item?.name === this.progress.step);
             if (!step) {
-                this.addStep('未知步骤', 'fail', 'error');
+                this.addStep(this.t('未知步骤'), 'fail', 'error');
                 return;
             }
             const url = 'app/xbCode/admin/Plugins/import'
@@ -81,22 +93,22 @@ export default {
             }
             this.$xbcode.$http.post(url, data).then(res => {
                 if (step.next === 'success') {
-                    this.addStep(res?.data?.text ?? '插件导入完成...', 'success', 'success');
+                    this.addStep(res?.data?.text ?? this.t('插件导入完成...'), 'success', 'success');
                     setTimeout(() => {
-                        this.addStep('窗口将于3秒后关闭...', 'success', 'success');
+                        this.addStep(this.t('窗口将于3秒后关闭...'), 'success', 'success');
                     }, 800);
                     setTimeout(() => {
                         this.$emit('refresh');
                         this.$emit('close')
                     }, 3800);
                 } else if (step.next && res?.data?.text) {
-                    this.addStep(res?.data?.text ?? '插件导入中...', step.next)
+                    this.addStep(res?.data?.text ?? this.t('插件导入中...'), step.next)
                     setTimeout(() => {
                         this.progress.step = step.next
                         this.hanldeImport()
                     }, 500);
                 } else {
-                    this.addStep(res?.msg ?? '插件导入失败', 'fail', 'error')
+                    this.addStep(res?.msg ?? this.t('插件导入失败'), 'fail', 'error')
                 }
             }).catch(err => {
                 this.addStep(err?.response?.data?.msg ?? err?.message, 'fail', 'error')

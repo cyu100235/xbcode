@@ -308,6 +308,7 @@ class InstallRunner
             'login_ad' => '',
             'captcha_state' => '10',
             'login_idle_timeout' => '60',
+            'login_token_ttl_hours' => '24',
         ];
         ConfigApi::make('system')->set([
             'system' => $settings,

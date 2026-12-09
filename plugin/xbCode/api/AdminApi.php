@@ -126,10 +126,10 @@ class AdminApi
             'single' => $single,
             'login_time' => time(),
             'last_time' => time(),
-            'expire_time' => time() + AdminSession::TTL,
+            'expire_time' => time() + AdminSession::ttl(),
         ]);
-        // 生成令牌
-        $data = TokenUtil::create($tokenUser);
+        // 生成令牌（有效期按后台「登录令牌有效期」配置签发）
+        $data = TokenUtil::create($tokenUser, AdminSession::tokenTtl());
         // 设置登录日志数据
         request()->uid = $user['id'];
         request()->username = $user['username'];

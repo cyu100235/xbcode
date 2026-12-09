@@ -13,3 +13,4 @@
 /php-cli.ini
 /.qoder/repowiki/*
 /build
+/xbcode-amis

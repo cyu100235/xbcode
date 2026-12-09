@@ -302,11 +302,16 @@ class AdminRoleController extends BaseController
         }
         if ($request->method() === 'PUT') {
             $post = $request->post();
+            // 颜色选择器只支持纯色，侧边栏背景色优先取「渐变预设」下拉，未选中内置渐变时再用取色器的纯色值
+            $sideColor = (string) ($post['sideColorGradient'] ?? '');
+            if (!in_array($sideColor, array_column(Layouts::sideGradientPresets(), 'value'), true)) {
+                $sideColor = (string) ($post['sideColor'] ?? '');
+            }
             $theme = [
                 'active' => $post['active'] ?? '',
                 'mode' => $post['mode'] ?? '',
                 'colors' => $post['colors'] ?? '',
-                'sideColor' => $post['sideColor'] ?? '',
+                'sideColor' => $sideColor,
                 'collapse' => !empty($post['collapse']),
             ];
             // theme 为 text 字段，需序列化后写入，否则 ORM 按 string 类型强转数组会报错
@@ -331,14 +336,27 @@ class AdminRoleController extends BaseController
         $builder->addRowRadio('mode', '主题模式', $config['mode'])
             ->options(Layouts::modeOptions())
             ->description('选择后台主题显示模式');
+        // 侧边栏渐变预设与前端主题设置同源，保存时写入背景色字段
+        $gradientOptions = array_map(
+            static fn(array $item): array => ['label' => $item['title'], 'value' => $item['value']],
+            Layouts::sideGradientPresets()
+        );
+        // 背景色取色器只接受纯色，渐变配色用下面的下拉单独选择
         $builder->addRowGrid([
             $builder->addRowColor('colors', '主题颜色', $config['colors'])
                 ->presetColors(Layouts::colorPresets())
                 ->description('留空使用内置主题色'),
-            $builder->addRowColor('sideColor', '左侧菜单颜色', $config['sideColor'])
+            $builder->addRowColor('sideColor', '侧边栏背景色', $config['sideColor'])
                 ->presetColors(Layouts::sideColorPresets())
-                ->description('留空使用内置配色'),
+                ->description('留空使用内置配色，支持纯色与渐变色'),
         ]);
+        // 当前背景色命中内置渐变时，让下拉回显对应配色，保存时以下拉值为准
+        $gradientValues = array_column(Layouts::sideGradientPresets(), 'value');
+        $sideGradientValue = in_array($config['sideColor'], $gradientValues, true) ? $config['sideColor'] : '';
+        $builder->addRowSelect('sideColorGradient', '侧边栏渐变预设', $sideGradientValue)
+            ->options($gradientOptions)
+            ->clearable(true)
+            ->description('选择内置渐变配色，保存时写入侧边栏背景色；清空后以取色器纯色为准');
         $builder->addRowSwitch('collapse', '默认折叠菜单', $config['collapse'])
             ->description('开启后侧边菜单默认折叠');
         $builder->setSaveMethod('PUT');

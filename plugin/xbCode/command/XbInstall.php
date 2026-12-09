@@ -10,6 +10,7 @@
 namespace plugin\xbCode\command;
 
 use plugin\xbCode\utils\FrameUtil;
+use plugin\xbCode\command\init\InitTrae;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputOption;
@@ -138,6 +139,8 @@ class XbInstall extends Command
             $output->writeln('');
             $output->writeln('<comment>[4/5] 写入安装配置</comment>');
             $runner->writeConfig();
+            // 安装 .trae 规则文件（已存在则跳过）
+            InitTrae::execute($output);
             // 5. 输出安装信息
             $output->writeln('');
             $output->writeln('<comment>[5/5] 输出安装信息</comment>');

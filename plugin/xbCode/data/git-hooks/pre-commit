@@ -1,3 +1,6 @@
 #!/bin/sh
 # 兜底：索引在锁定状态下被写入时 post-index-change 无法修正，提交前再检查一次
-exec sh "$(dirname "$0")/gitlink-guard.sh" "$@"
+hookdir=$(dirname "$0")
+# 主脚本缺失时静默放行，避免每次 git 命令都输出 "No such file or directory"
+[ -f "$hookdir/gitlink-guard.sh" ] || exit 0
+exec sh "$hookdir/gitlink-guard.sh" "$@"

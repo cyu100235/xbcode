@@ -6,6 +6,7 @@
     "windows:start": "php ../../windows.php",
     "hooks:install": "powershell -ExecutionPolicy Bypass -File script/install-git-hooks.ps1",
     "hooks:install:dry": "powershell -ExecutionPolicy Bypass -File script/install-git-hooks.ps1 -DryRun",
+    "track:add": "powershell -ExecutionPolicy Bypass -File script/add-plugin-tracking.ps1",
     "deploy:test": "php ../../vendor/bin/dep -f ../../deploy.php deploy test",
     "deploy:prod": "php ../../vendor/bin/dep -f ../../deploy.php deploy prod",
     "deploy:all": "php ../../vendor/bin/dep -f ../../deploy.php deploy test && php ../../vendor/bin/dep -f ../../deploy.php deploy prod",

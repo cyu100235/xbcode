@@ -70,7 +70,6 @@ class PluginsCreate
         'config/translation.php',
         'config/view.php',
         'config/menu.php',
-        'config/dict.php',
         'config/xbcode.php',
         'setting/config/basis.php',
         'setting/tabs/panel.php',

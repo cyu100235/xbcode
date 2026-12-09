@@ -20,8 +20,8 @@
                 </template>
                 <div class="todo-panel">
                     <div class="todo-panel-header">
-                        <span class="todo-panel-title">待办事项</span>
-                        <span class="todo-panel-total">共 {{ todoCount }} 项</span>
+                        <span class="todo-panel-title">{{ t('待办事项') }}</span>
+                        <span class="todo-panel-total">{{ t('共') }} {{ todoCount }} {{ t('项') }}</span>
                     </div>
                     <div class="todo-panel-body">
                         <div class="todo-item" v-for="(item, index) in todoList" :key="index" @click="handleJump(item)">
@@ -38,7 +38,7 @@
                             </div>
                         </div>
                         <div class="todo-empty" v-if="!todoList.length">
-                            {{ loading ? '加载中...' : '暂无待办事项' }}
+                            {{ loading ? t('加载中...') : t('暂无待办事项') }}
                         </div>
                     </div>
                 </div>
@@ -60,7 +60,7 @@
                     </div>
                     <div class="reminder-amount" v-if="reminderList.length">
                         <span class="reminder-amount-num">{{ reminderTotal }}</span>
-                        <span class="reminder-amount-unit">项待办</span>
+                        <span class="reminder-amount-unit">{{ t('项待办') }}</span>
                     </div>
                 </div>
                 <div class="reminder-body">
@@ -80,12 +80,12 @@
                             </span>
                             <XbIcons class="reminder-item-arrow" icon="RightOutlined" size="14" color="#c9cdd4" />
                         </div>
-                        <div class="reminder-empty" v-if="!reminderList.length">暂无待办事项</div>
+                        <div class="reminder-empty" v-if="!reminderList.length">{{ t('暂无待办事项') }}</div>
                     </div>
                 </div>
                 <div class="reminder-footer">
-                    <el-checkbox v-model="dontRemindToday" class="reminder-check">今日不再提醒</el-checkbox>
-                    <el-button type="primary" class="reminder-btn" @click="handleReminderClose">我知道了</el-button>
+                    <el-checkbox v-model="dontRemindToday" class="reminder-check">{{ t('今日不再提醒') }}</el-checkbox>
+                    <el-button type="primary" class="reminder-btn" @click="handleReminderClose">{{ t('我知道了') }}</el-button>
                 </div>
             </div>
         </el-dialog>
@@ -144,6 +144,16 @@ export default {
         }
     },
     computed: {
+        // 当前语言标识：读取一次让下方 computed 依赖语言状态，切换语言后自动重算
+        locale() {
+            return this.$xbcode?.language?.locale ?? 'zh_CN'
+        },
+        // 翻译文案：读取 locale 建立响应式依赖，切换语言后 computed 自动重算
+        t() {
+            const translate = this.$xbcode?.t
+            this.locale
+            return (text) => (translate ? translate(text) : text)
+        },
         // 当前登录账号，用于区分「今日不再提醒」的存储键
         adminName() {
             const app = this.$xbcode && this.$xbcode.userApp
@@ -172,20 +182,22 @@ export default {
         },
         // 弹窗标题：含紧急事项时提示紧急，否则按来源区分
         reminderTitle() {
+            const t = this.t
             if (this.reminderLevel === 'urgent') {
-                return '有紧急事项待处理'
+                return t('有紧急事项待处理')
             }
-            return this.reminderMode === 'urgent' ? '有待办事项待处理' : '有新的待办事项'
+            return this.reminderMode === 'urgent' ? t('有待办事项待处理') : t('有新的待办事项')
         },
         // 弹窗副标题
         reminderSubtitle() {
+            const t = this.t
             if (this.reminderLevel === 'urgent') {
-                return `含 ${this.reminderUrgentTotal} 项紧急待办，请尽快处理`
+                return `${t('含')} ${this.reminderUrgentTotal} ${t('项紧急待办，请尽快处理')}`
             }
             if (this.reminderMode === 'urgent') {
-                return `共 ${this.reminderTotal} 项待办，请及时处理`
+                return `${t('共')} ${this.reminderTotal} ${t('项待办，请及时处理')}`
             }
-            return `待办数量由 ${this.noticeFrom} 增加到 ${this.noticeTo}，请及时处理`
+            return `${t('待办数量由')} ${this.noticeFrom} ${t('增加到')} ${this.noticeTo}${t('，请及时处理')}`
         },
         // 弹窗内待办条目合计数量
         reminderTotal() {

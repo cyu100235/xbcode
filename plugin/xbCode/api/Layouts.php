@@ -35,8 +35,12 @@ class Layouts
             'mode' => 'light',
             // 主题色，留空使用内置主题色
             'colors' => '',
-            // 侧边栏颜色，留空使用内置配色（支持纯色和渐变色）
-            'sideColor' => "linear-gradient(135deg, #151b26 0%, #6178aa 100%)",
+            // 侧边栏颜色，默认取内置渐变「经典轻微蓝」（支持纯色和渐变色）
+            'sideColor' => static::sideGradientPresets()[0]['value'],
+            // 侧边栏内置纯色预设，前端主题设置直接消费，保证前后端预设一致
+            'sideColors' => static::sideColorPresets(),
+            // 侧边栏内置渐变预设，前端主题设置直接消费，保证前后端预设一致
+            'sideGradients' => static::sideGradientPresets(),
             // 是否折叠菜单
             'collapse' => false,
             // 布局配置，根据布局模式动态加载
@@ -164,6 +168,27 @@ class Layouts
     public static function sideColorPresets(): array
     {
         return ['#ffffff', '#151b26', '#2f3542', '#ff6a00', '#2468f2', '#0bc286', '#13c2c2', '#722ed1', '#f23d3d'];
+    }
+
+    /**
+     * 内置左侧菜单渐变预设
+     * 方向统一为左上角到右下角（135deg），前端主题设置与后台角色主题设置共用同一份数据
+     * @return array 每项含 title 名称与 value 渐变值
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function sideGradientPresets(): array
+    {
+        return [
+            ['title' => '经典轻微蓝', 'value' => 'linear-gradient(135deg, #598bfd 0%, #9ad4cb 55%, #35b3c9 100%)'],
+            ['title' => '清新薄荷绿', 'value' => 'linear-gradient(135deg, #66c6a0 0%, #a9dcc0 55%, #e6f4ea 100%)'],
+            ['title' => '紫霞樱粉', 'value' => 'linear-gradient(135deg, #945ffa 0%, #f698b8 55%, #f7dfd9 100%)'],
+            ['title' => '薰衣草暖阳', 'value' => 'linear-gradient(135deg, #bbade6 0%, #fec96d 55%, #e2adb4 100%)'],
+            ['title' => '落日珊瑚', 'value' => 'linear-gradient(135deg, #f0826e 0%, #f0b4a9 55%, #fefef1 100%)'],
+            ['title' => '海盐雾蓝', 'value' => 'linear-gradient(135deg, #c2d8e8 0%, #a9c6de 55%, #8fb1cd 100%)'],
+            ['title' => '森野草绿', 'value' => 'linear-gradient(135deg, #a3b054 0%, #c8d6a0 55%, #e8eddd 100%)'],
+            ['title' => '丁香浅紫', 'value' => 'linear-gradient(135deg, #b39fe0 0%, #d5c7ee 55%, #f0e9f7 100%)'],
+        ];
     }
 
     /**

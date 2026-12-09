@@ -3,7 +3,7 @@
         <div class="body-container">
             <div class="xb-header">
                 <div class="xb-tabs">
-                    <div class="item" :class="{ active: item.name === tabs.active }" v-for="item in tabs.list"
+                    <div class="item" :class="{ active: item.name === tabs.active }" v-for="item in tabsList"
                         :key="item.name" @click="handleTabChange(item.name)">
                         <XbIcons :icon="item.icon" />
                         <span class="text">{{ item.label }}</span>
@@ -14,13 +14,13 @@
                         <template #icon>
                             <XbIcons icon="Plus" />
                         </template>
-                        <span>导入插件</span>
+                        <span>{{ t('导入插件') }}</span>
                     </el-button>
                     <el-button type="warning" @click="hanldeRefresh">
                         <template #icon>
                             <XbIcons icon="Refresh" />
                         </template>
-                        <span>刷新缓存</span>
+                        <span>{{ t('刷新缓存') }}</span>
                     </el-button>
                 </div>
             </div>
@@ -54,10 +54,10 @@
                                     </div>
                                     <div class="plugin-type-badge"
                                         :class="item.type === 'app' ? 'type-app' : 'type-plugin'">
-                                        <span>{{ item.type === 'app' ? '应用' : '插件' }}</span>
+                                        <span>{{ item.type === 'app' ? t('应用') : t('插件') }}</span>
                                     </div>
                                     <div class="plugin-home-mask" v-if="item?.home_url">
-                                        <el-tooltip effect="dark" content="打开主页">
+                                        <el-tooltip effect="dark" :content="t('打开主页')">
                                             <div class="home" @click="hanldHome(item)">
                                                 <XbIcons icon="Monitor" :size="16" />
                                             </div>
@@ -70,9 +70,13 @@
                                     <h3 class="plugin-title" :title="item.title">
                                         {{ item.title }}
                                     </h3>
-                                    <p class="plugin-desc" :title="item.desc">
-                                        {{ item.desc || '暂无描述' }}
-                                    </p>
+                                    <!-- 描述固定单行，超出省略，悬浮用 Tooltip 展示完整说明 -->
+                                    <el-tooltip class="plugin-desc-tip" effect="dark"
+                                        :content="item.desc || t('暂无描述')" placement="top" :show-after="200">
+                                        <p class="plugin-desc">
+                                            {{ item.desc || t('暂无描述') }}
+                                        </p>
+                                    </el-tooltip>
                                 </div>
 
                                 <!-- 操作按钮 -->
@@ -81,7 +85,7 @@
                                     <el-button type="primary" size="small" v-if="item.install === '10'"
                                         @click="hanldInstall(item)" class="action-btn">
                                         <XbIcons icon="Plus" />
-                                        <span>安装</span>
+                                        <span>{{ t('安装') }}</span>
                                     </el-button>
 
                                     <!-- 已安装状态 -->
@@ -91,27 +95,27 @@
                                             v-if="item.state === '10'" @click="setPluginState(item, '20')"
                                             class="action-btn">
                                             <XbIcons icon="Check" />
-                                            <span>启用</span>
+                                            <span>{{ t('启用') }}</span>
                                         </el-button>
                                         <el-button type="warning" size="small" :disabled="item.is_system === '20'"
                                             v-if="item.state === '20'" @click="setPluginState(item, '10')"
                                             class="action-btn">
                                             <XbIcons icon="Close" />
-                                            <span>禁用</span>
+                                            <span>{{ t('禁用') }}</span>
                                         </el-button>
 
                                         <!-- 配置 -->
                                         <el-button type="info" size="small" v-if="item.has_config === '20'"
                                             @click="hanldConfig(item)" class="action-btn">
                                             <XbIcons icon="Setting" />
-                                            <span>配置</span>
+                                            <span>{{ t('配置') }}</span>
                                         </el-button>
 
                                         <!-- 卸载 -->
                                         <el-button type="danger" size="small" :disabled="item.is_system === '20'"
                                             @click="hanldUninstall(item)" class="action-btn">
                                             <XbIcons icon="Delete" />
-                                            <span>卸载</span>
+                                            <span>{{ t('卸载') }}</span>
                                         </el-button>
                                     </template>
 
@@ -120,14 +124,14 @@
                                         v-if="item.is_system === '10' && item.install === '10'" @click="hanldDel(item)"
                                         class="action-btn">
                                         <XbIcons icon="Delete" />
-                                        <span>删除</span>
+                                        <span>{{ t('删除') }}</span>
                                     </el-button>
 
                                     <!-- 说明 -->
                                     <el-button type="primary" size="small" plain v-if="item.has_readme === '20'"
                                         @click="hanldReadme(item)" class="action-btn">
                                         <XbIcons icon="Document" />
-                                        <span>说明</span>
+                                        <span>{{ t('说明') }}</span>
                                     </el-button>
                                 </div>
                             </el-card>
@@ -136,8 +140,8 @@
                 </div>
                 <div class="empty" v-else>
                     <div class="loading" v-if="loadingObj.state" v-loading="loadingObj.state"
-                        element-loading-text="正在加载中..."></div>
-                    <el-empty description="当前没有更多插件" v-else />
+                        :element-loading-text="t('正在加载中...')"></div>
+                    <el-empty :description="t('当前没有更多插件')" v-else />
                 </div>
             </div>
         </div>
@@ -154,21 +158,38 @@ export default {
                     {
                         icon: 'CompassOutlined',
                         name: 'installed',
-                        label: '已安装插件',
                     },
                     {
                         icon: 'CodeSandboxOutlined',
                         name: 'plugins',
-                        label: '未安装插件',
                     },
                 ],
             },
             loadingObj: {
                 state: true,
-                text: '正在加载中...',
             },
             datalist: [],
         }
+    },
+    computed: {
+        // 当前语言标识：读取一次让下方 computed 依赖语言状态，切换语言后自动重算
+        locale() {
+            return this.$xbcode?.language?.locale ?? 'zh_CN'
+        },
+        // 翻译文案：读取 locale 建立响应式依赖，切换语言后 computed 自动重算
+        t() {
+            const translate = this.$xbcode?.t
+            this.locale
+            return (text) => (translate ? translate(text) : text)
+        },
+        // 顶部 tab 列表（标题随语言切换）
+        tabsList() {
+            const t = this.t
+            return this.tabs.list.map((item) => ({
+                ...item,
+                label: item.name === 'installed' ? t('已安装插件') : t('未安装插件'),
+            }))
+        },
     },
     mounted() {
         this.tabs.active = this.$route.query.type || 'installed'
@@ -177,7 +198,7 @@ export default {
     methods: {
         // 处理刷新缓存
         hanldeRefresh() {
-            this.$xbcode.useConfirm(`是否确认要刷新插件缓存？`, 'warning').then(() => {
+            this.$xbcode.useConfirm(this.t('是否确认要刷新插件缓存？'), 'warning').then(() => {
                 const url = 'app/xbCode/admin/Plugins/refresh'
                 this.$xbcode.$http.get(url).then((res) => {
                     this.getPlugins()
@@ -198,7 +219,7 @@ export default {
                     this.getPlugins();
                 },
             }, {
-                title: '导入插件',
+                title: this.t('导入插件'),
                 customStyle: {
                     width: '35vw',
                     height: '45vh',
@@ -207,7 +228,7 @@ export default {
         },
         // 安装插件
         hanldInstall(item) {
-            this.$xbcode.useConfirm('安装完成后，请重启服务，部分配置方可生效', 'success', `是否安装「${item.title}」插件？`).then(() => {
+            this.$xbcode.useConfirm(this.t('安装完成后，请重启服务，部分配置方可生效'), 'success', `${this.t('是否安装「')}${item.title}${this.t('」插件？')}`).then(() => {
                 this.$xbcode.useRemoteModal('app/xbCode/admin/Plugins/install', {}, {
                     plugin: item,
                     onRefresh: () => {
@@ -215,7 +236,7 @@ export default {
                         this.getPlugins();
                     },
                 }, {
-                    title: `正在安装「${item.title}」`,
+                    title: `${this.t('正在安装「')}${item.title}${this.t('」')}`,
                     customStyle: {
                         width: '35vw',
                         height: '50vh',
@@ -225,7 +246,7 @@ export default {
         },
         // 卸载插件
         hanldUninstall(item) {
-            this.$xbcode.useConfirm(`是否确定卸载「${item.title}」插件？`, 'error').then(() => {
+            this.$xbcode.useConfirm(`${this.t('是否确定卸载「')}${item.title}${this.t('」插件？')}`, 'error').then(() => {
                 this.$xbcode.useRemoteModal('app/xbCode/admin/Plugins/uninstall', {}, {
                     plugin: item,
                     onRefresh: () => {
@@ -233,7 +254,7 @@ export default {
                         this.getPlugins();
                     },
                 }, {
-                    title: `正在卸载「${item.title}」`,
+                    title: `${this.t('正在卸载「')}${item.title}${this.t('」')}`,
                     customStyle: {
                         width: '35vw',
                         height: '50vh',
@@ -243,7 +264,7 @@ export default {
         },
         // 删除插件
         hanldDel(item) {
-            this.$xbcode.useConfirm(`是否确认要删除插件「${item.title}」？请谨慎该操作`, 'error').then(() => {
+            this.$xbcode.useConfirm(`${this.t('是否确认要删除插件「')}${item.title}${this.t('」？请谨慎该操作')}`, 'error').then(() => {
                 this.$xbcode.useDelete('app/xbCode/admin/Plugins/del', {
                     name: item.name,
                 }).then((res) => {
@@ -263,7 +284,7 @@ export default {
                     this.getPlugins();
                 },
             }, {
-                title: `${item.title} — 面板配置`,
+                title: `${item.title}${this.t(' — 面板配置')}`,
                 customStyle: {
                     width: '45vw',
                     height: '60vh',
@@ -280,7 +301,7 @@ export default {
                     this.getPlugins();
                 },
             }, {
-                title: `${item.title}-插件说明`,
+                title: `${item.title}${this.t('-插件说明')}`,
                 customStyle: {
                     width: '60vw',
                     height: '75vh',
@@ -300,9 +321,9 @@ export default {
         },
         // 设置插件状态
         setPluginState(item, state) {
-            const message = state === '20' ? '启用' : '禁用';
+            const message = state === '20' ? this.t('启用') : this.t('禁用');
             const type = state === '20' ? 'success' : 'warning';
-            this.$xbcode.useConfirm(`是否确认要${message}「${item.title}」？`, type).then(() => {
+            this.$xbcode.useConfirm(`${this.t('是否确认要')}${message}${this.t('「')}${item.title}${this.t('」？')}`, type).then(() => {
                 const url = 'app/xbCode/admin/Plugins/state'
                 const data = {
                     name: item.name,
@@ -528,6 +549,11 @@ export default {
                                     line-height: 1.4;
                                 }
 
+                                .plugin-desc-tip {
+                                    display: block;
+                                    width: 100%;
+                                }
+
                                 .plugin-desc {
                                     margin: 0;
                                     font-size: 14px;
@@ -535,10 +561,7 @@ export default {
                                     line-height: 1.6;
                                     overflow: hidden;
                                     text-overflow: ellipsis;
-                                    display: -webkit-box;
-                                    -webkit-line-clamp: 2;
-                                    line-clamp: 2;
-                                    -webkit-box-orient: vertical;
+                                    white-space: nowrap;
                                 }
                             }
 

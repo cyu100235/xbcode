@@ -27,7 +27,7 @@ export default {
     },
     mounted() {
         this.progress.plugin = this.plugin;
-        this.addStep(`正在卸载 【${this.plugin.title}】 插件...`, 'install')
+        this.addStep(`${this.t('正在卸载')} 【${this.plugin.title}】 ${this.t('插件')}...`, 'install')
         setTimeout(() => {
             // 取第一个数组
             const step = this.steps[0]?.name ?? null;
@@ -35,11 +35,23 @@ export default {
             this.install();
         }, 500);
     },
+    computed: {
+        // 当前语言标识：读取一次让下方 computed 依赖语言状态，切换语言后自动重算
+        locale() {
+            return this.$xbcode?.language?.locale ?? 'zh_CN'
+        },
+        // 翻译文案：读取 locale 建立响应式依赖，切换语言后 computed 自动重算
+        t() {
+            const translate = this.$xbcode?.t
+            this.locale
+            return (text) => (translate ? translate(text) : text)
+        },
+    },
     methods: {
         install() {
             const step = this.steps.find(item => item.name === this.progress.step);
             if (!step) {
-                this.addStep('未知步骤', 'fail', 'error');
+                this.addStep(this.t('未知步骤'), 'fail', 'error');
                 return;
             }
             this.$xbcode.$http.post('app/xbCode/admin/Plugins/uninstall', {
@@ -48,19 +60,19 @@ export default {
                 version: this.progress.plugin.version,
             }).then(res => {
                 if (step.next === 'success') {
-                    this.addStep(res?.data?.text ?? '插件卸载完成...', 'success', 'success');
-                    this.$xbcode.useConfirm('插件卸载完成...', 'success', '微信提示', {
+                    this.addStep(res?.data?.text ?? this.t('插件卸载完成...'), 'success', 'success');
+                    this.$xbcode.useConfirm(this.t('插件卸载完成...'), 'success', this.t('微信提示'), {
                         showCancelButton: false,
                     }).then(() => {
                         this.$emit('refresh');
                         this.$emit('close')
                     })
                 } else if (step.next && res?.data?.text) {
-                    this.addStep(res?.data?.text ?? '插件卸载中...', step.next)
+                    this.addStep(res?.data?.text ?? this.t('插件卸载中...'), step.next)
                     this.progress.step = step.next
                     this.install()
                 } else {
-                    this.addStep(res?.msg ?? '插件卸载失败', 'fail', 'error')
+                    this.addStep(res?.msg ?? this.t('插件卸载失败'), 'fail', 'error')
                 }
             }).catch(err => {
                 this.addStep(err?.response?.data?.msg ?? err?.message, 'fail', 'error')

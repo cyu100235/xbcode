@@ -3,6 +3,7 @@ namespace plugin\xbCode\utils;
 
 use Exception;
 use Tinywan\Jwt\JwtToken;
+use plugin\xbCode\api\AdminSession;
 
 /**
  * 令牌工具类
@@ -54,8 +55,8 @@ class TokenUtil
         try {
             // 获取扩展数据
             $data   = JwtToken::getExtend();
-            // 创建新令牌
-            $result = self::create($data);
+            // 创建新令牌（有效期按后台「登录令牌有效期」配置签发）
+            $result = self::create($data, AdminSession::tokenTtl());
         } catch (\Throwable $th) {
             throw new Exception($th->getMessage(), 12000);
         }

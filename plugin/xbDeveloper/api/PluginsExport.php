@@ -11,7 +11,6 @@ namespace plugin\xbDeveloper\api;
 
 use Exception;
 use support\Log;
-use support\think\Db;
 use plugin\xbCode\api\Mysql;
 use Brick\VarExporter\VarExporter;
 use plugin\xbCode\api\MenuChecked;
@@ -37,8 +36,6 @@ class PluginsExport
         static::exportSql($name);
         // 导出菜单
         static::exportMenus($name);
-        // 导出字典
-        static::exportDict($name);
         // 导出定时任务
         static::exportCrontab($name);
     }
@@ -155,31 +152,6 @@ class PluginsExport
     }
 
     /**
-     * 导出字典
-     * @return void
-     * @copyright 贵州积木云网络科技有限公司
-     * @author 楚羽幽 958416459@qq.com
-     */
-    public static function exportDict(string $name)
-    {
-        $path = base_path() . "/plugin/{$name}/config/dict.php";
-        if (!file_exists($path)) {
-            return;
-        }
-        $dict = include $path;
-        if (empty($dict)) {
-            return;
-        }
-        // 检测字典插件是否安装
-        if (!class_exists('\plugin\xbDict\api\Install')) {
-            return;
-        }
-        $names = array_column($dict, 'name');
-        // 查询字典
-        $data = Db::name('dict_tag')->where('name', 'in', $names)->select()->toArray();
-    }
-
-    /**
      * 导出定时任务
      * @return void
      * @copyright 贵州积木云网络科技有限公司
@@ -187,7 +159,7 @@ class PluginsExport
      */
     public static function exportCrontab(string $name)
     {
-        // 检测字典插件是否安装
+        // 检测定时任务插件是否安装
         if (!class_exists('\plugin\xbCrontab\api\Install')) {
             return;
         }

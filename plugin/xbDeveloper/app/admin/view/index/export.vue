@@ -13,7 +13,6 @@
                         <div class="tag-content">
                             <div>结构数据路径：plugin/插件/install.sql</div>
                             <div>菜单数据路径：plugin/插件/config/menu.php</div>
-                            <div>字典数据路径：plugin/插件/config/dict.php</div>
                             <div>定时任务路径：plugin/插件/config/crontab.php</div>
                         </div>
                     </el-alert>
@@ -50,7 +49,7 @@ export default {
                 list: [],
             },
             checkedTypes: {
-                active: ['sql', 'menus', 'dict', 'crontab'],
+                active: ['sql', 'menus', 'crontab'],
                 list: [
                     {
                         title: '插件表结构',
@@ -59,10 +58,6 @@ export default {
                     {
                         title: '插件菜单',
                         name: 'menus',
-                    },
-                    {
-                        title: '数据字典',
-                        name: 'dict',
                     },
                     {
                         title: '定时任务',

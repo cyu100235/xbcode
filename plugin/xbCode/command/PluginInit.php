@@ -15,6 +15,7 @@ use plugin\xbCode\command\init\InitCopy;
 use plugin\xbCode\command\init\InitCheck;
 use plugin\xbCode\command\init\InitDeploy;
 use plugin\xbCode\command\init\InitReadme;
+use plugin\xbCode\command\init\InitTrae;
 use plugin\xbCode\command\init\InitPreview;
 use Symfony\Component\Console\Command\Command;
 use plugin\xbCode\command\init\InitMiddleware;
@@ -59,6 +60,7 @@ class PluginInit extends Command
         $this->addOption('del', null, InputOption::VALUE_NONE, '仅执行删除文件操作');
         $this->addOption('deploy', null, InputOption::VALUE_NONE, '仅执行复制deploy文件');
         $this->addOption('readme', null, InputOption::VALUE_NONE, '仅执行复制README文件');
+        $this->addOption('trae', null, InputOption::VALUE_NONE, '仅执行安装.trae规则文件');
         $this->addOption('preview', null, InputOption::VALUE_NONE, '仅执行复制preview目录');
     }
 
@@ -88,12 +90,14 @@ class PluginInit extends Command
             || $input->getOption('del')
             || $input->getOption('deploy')
             || $input->getOption('readme')
+            || $input->getOption('trae')
             || $input->getOption('preview');
         if (!$hasOption) {
             // 无参数时执行所有操作
             InitMiddleware::execute($input, $output);
             InitJwt::execute($input, $output);
             InitCopy::execute($input, $output);
+            InitTrae::execute($output);
             InitDel::execute($input, $output);
         } else {
             if ($input->getOption('middleware')) {
@@ -113,6 +117,9 @@ class PluginInit extends Command
             }
             if ($input->getOption('readme')) {
                 InitReadme::execute($input, $output);
+            }
+            if ($input->getOption('trae')) {
+                InitTrae::execute($output);
             }
             if ($input->getOption('preview')) {
                 InitPreview::execute($input, $output);
