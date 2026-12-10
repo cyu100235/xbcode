@@ -22,7 +22,7 @@ class Packages
     /**
      * 获取插件配置
      * @param string $name 插件标识
-     * @throws \Exception
+     * @throws Exception
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
@@ -77,7 +77,7 @@ class Packages
     /**
      * 检查Composer依赖包
      * @param string $plugin 插件标识
-     * @throws \Exception
+     * @throws Exception
      * @return void
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
@@ -98,7 +98,7 @@ class Packages
     /**
      * 检查插件依赖包
      * @param string $plugin 插件标识
-     * @throws \Exception
+     * @throws Exception
      * @return void
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
@@ -123,7 +123,7 @@ class Packages
      * 获取依赖包数据
      * @param string $plugin 插件标识
      * @param string $type 数据类型
-     * @throws \Exception
+     * @throws Exception
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */

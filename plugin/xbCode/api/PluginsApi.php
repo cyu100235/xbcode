@@ -33,15 +33,16 @@ class PluginsApi
 
     /**
      * 系统插件-禁止操作
-     * @var array
+     * @var array<string, string> 插件标识 => 插件名称
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    public static $systemPlugins = [
+    public const SYSTEM_PLUGINS = [
         'xbCode' => '核心插件',
-        'xbCrontab' => '定时任务插件',
-        'xbDeveloper' => '开发辅助插件',
+        'xbCrontab' => '定时任务',
+        'xbDeveloper' => '开发辅助',
         'xbUpload' => '储存插件',
+        'xbDict' => '数据字典',
     ];
 
     /**
@@ -64,7 +65,7 @@ class PluginsApi
      */
     public function getSystemPluginNames()
     {
-        return array_keys(static::$systemPlugins);
+        return array_keys(static::SYSTEM_PLUGINS);
     }
 
     /**
@@ -584,6 +585,10 @@ class PluginsApi
         }
         if (!in_array($value, ['10', '20'])) {
             throw new Exception("插件 {$name} 状态值错误");
+        }
+        // 核心插件允许启用，但不允许禁用
+        if ($value === '10' && in_array($name, $this->getSystemPluginNames())) {
+            throw new Exception("核心插件 {$name} 不允许禁用");
         }
         $model->state = $value;
         if (!$model->save()) {

@@ -189,7 +189,7 @@ class PluginPreviewApi
             $templatePath = $pluginPath . '/preview.svg';
         }
         // 验证模板是否有图标预置点
-        if (!preg_match('/<g id="icon"[^>]*>.*?<\/g>/s', file_get_contents($templatePath))) {
+        if (!preg_match('/<g id="icon"[^>]*>.*?<\/g>/s', $this->readContent($templatePath))) {
             throw new Exception("模板中不存在图标预置点");
         }
         // 最终生成位置
@@ -215,8 +215,8 @@ class PluginPreviewApi
      */
     public function composite(string $tplPath, string $iconPath): string
     {
-        $tplContent  = file_get_contents($tplPath);
-        $iconContent = file_get_contents($iconPath);
+        $tplContent  = $this->readContent($tplPath);
+        $iconContent = $this->readContent($iconPath);
 
         // 解析图标 viewBox 尺寸
         [$vw, $vh] = $this->parseViewBox($iconContent);
@@ -268,6 +268,48 @@ class PluginPreviewApi
         // 移除 saveXML 可能添加的 XML 声明头
         $result = preg_replace('/^<\?xml[^?]*\?>\s*/', '', $result);
         return $result;
+    }
+
+    /**
+     * 读取图标 / 模板内容
+     *
+     * 上传接口返回的是完整访问地址，若直接对本站地址发起 HTTP 请求，会因
+     * webman 进程正忙于当前请求而阻塞到超时。此方法优先把地址还原为
+     * public 目录下的本地文件直接读取，只有纯远程地址才发起 HTTP 请求。
+     * @param string $path 文件路径或访问地址
+     * @throws Exception
+     * @return string 文件内容
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected function readContent(string $path): string
+    {
+        if ($path === '') {
+            throw new Exception('文件路径参数错误');
+        }
+        // 检测是否为网络地址
+        if (preg_match('/^https?:\/\//i', $path)) {
+            // 去除协议与域名，仅保留路径部分
+            $pathname = parse_url($path, PHP_URL_PATH);
+            $pathname = is_string($pathname) ? ltrim(rawurldecode($pathname), '/') : '';
+            // 站点根目录下的静态文件直接读取本地文件
+            $publicRoot = realpath(public_path());
+            $localPath = $publicRoot . '/' . $pathname;
+            $realPath = realpath($localPath);
+            if ($publicRoot && $realPath && str_starts_with($realPath, $publicRoot) && is_file($realPath)) {
+                return (string) file_get_contents($realPath);
+            }
+            // 远程资源（如对象储存）走 HTTP 请求
+            $content = @file_get_contents($path);
+            if ($content === false) {
+                throw new Exception('文件内容读取失败：' . $path);
+            }
+            return $content;
+        }
+        if (!is_file($path)) {
+            throw new Exception('文件不存在：' . $path);
+        }
+        return (string) file_get_contents($path);
     }
 
     /**

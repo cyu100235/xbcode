@@ -90,8 +90,8 @@
 
                                     <!-- 已安装状态 -->
                                     <template v-if="item.install === '20'">
-                                        <!-- 启用/禁用 -->
-                                        <el-button type="success" size="small" :disabled="item.is_system === '20'"
+                                        <!-- 启用/禁用：核心插件允许启用，但不允许禁用 -->
+                                        <el-button type="success" size="small"
                                             v-if="item.state === '10'" @click="setPluginState(item, '20')"
                                             class="action-btn">
                                             <XbIcons icon="Check" />

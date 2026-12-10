@@ -10,6 +10,7 @@
 namespace plugin\xbCode\base;
 
 use Exception;
+use plugin\xbCode\api\PluginsApi;
 
 /**
  * 枚举基类
@@ -18,6 +19,14 @@ use Exception;
  */
 class BaseEnum
 {
+    /**
+     * 字典插件状态检测标记（防止读取插件列表缓存时递归）
+     * @var bool
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected static bool $dictPluginChecking = false;
+
     /**
      * 获取开关枚举
      * @return array
@@ -180,7 +189,7 @@ class BaseEnum
      * 获取枚举数据
      *
      * 优先使用数据字典（xbDict 插件）中该枚举类对应的字典数据覆盖标签，
-     * 字典未安装或无对应数据时使用枚举常量作为兜底。
+     * 字典未安装、未启用或无对应数据时使用枚举常量作为兜底。
      * @return array
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
@@ -227,14 +236,42 @@ class BaseEnum
      */
     protected static function getDictData(): array
     {
-        // 数据字典插件未安装时直接使用枚举兜底
-        if (!class_exists('plugin\\xbDict\\api\\DictApi')) {
+        // 数据字典插件未安装或未启用时直接使用枚举兜底
+        if (!static::dictPluginEnabled()) {
             return [];
         }
         try {
             return \plugin\xbDict\api\DictApi::data(static::class);
         } catch (\Throwable $th) {
             return [];
+        }
+    }
+
+    /**
+     * 检测数据字典插件是否已安装并启用
+     * @return bool
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    private static function dictPluginEnabled(): bool
+    {
+        // 插件代码不存在时视为未安装
+        if (!class_exists('plugin\\xbDict\\api\\DictApi')) {
+            return false;
+        }
+        // 构建插件列表时会载入各插件配置面板，面板中的枚举会再次走到这里，
+        // 此时直接返回 false 使用枚举兜底，避免读取插件列表缓存造成递归
+        if (self::$dictPluginChecking) {
+            return false;
+        }
+        self::$dictPluginChecking = true;
+        try {
+            $api = PluginsApi::make();
+            return $api->installed('xbDict') && $api->hasEnabled('xbDict');
+        } catch (\Throwable $th) {
+            return false;
+        } finally {
+            self::$dictPluginChecking = false;
         }
     }
 }

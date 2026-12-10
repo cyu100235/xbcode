@@ -10,6 +10,7 @@
 namespace plugin\xbDeveloper\app\admin\controller;
 
 use plugin\xbCode\api\Url;
+use plugin\xbCode\api\Menus;
 use plugin\xbCode\XbController;
 use plugin\xbCode\api\PluginsApi;
 use plugin\xbDeveloper\api\IdRsaApi;
@@ -70,6 +71,7 @@ class IndexController extends XbController
                 'btn_label' => '立即重设',
             ])->confirmText('是否基于固定模板重新生成图标？')->width(100);
             $builder->addColumnDialog('icon', '设置图标', Url::make('icon'), [
+                'title' => '${title} - 设置图标',
                 'btn_label' => '上传图标',
             ])->width(100);
             $builder->addColumnDateTime('create_at', '创建时间')
@@ -235,7 +237,7 @@ class IndexController extends XbController
      */
     public function recreateMenus()
     {
-        DevelopmentApi::make()->recreateMenus();
+        Menus::recreate();
         return $this->success('所有插件菜单重建完成');
     }
 

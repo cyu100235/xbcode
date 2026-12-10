@@ -41,7 +41,7 @@ class Install extends BasePlugin
      */
     public function update(string $version, mixed $context = null)
     {
-        parent::uninstall($version, $context);
+        parent::update($version, $context);
     }
 
     /**

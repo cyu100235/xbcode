@@ -12,6 +12,7 @@ namespace plugin\xbCode\api;
 use Exception;
 use support\think\Db;
 use support\think\Cache;
+use plugin\xbCode\app\model\Plugins;
 use plugin\xbCode\app\model\AdminRule;
 
 /**
@@ -358,7 +359,7 @@ class Menus
 
     /**
      * 重建菜单数据
-     * 清空菜单表并重置自增ID，然后重新导入插件目录下的所有菜单
+     * 清空菜单表并重置自增ID，然后仅重新导入已安装且已启用插件的菜单
      * @throws Exception
      * @return void
      * @copyright 贵州积木云网络科技有限公司
@@ -366,6 +367,11 @@ class Menus
      */
     public static function recreate()
     {
+        // 已安装且已启用的插件：xb_plugins 有记录即已安装，state=20 为已启用
+        $allowPlugins = Plugins::where('state', '20')->column('name') ?: [];
+        if (empty($allowPlugins)) {
+            throw new Exception('没有已安装且已启用的插件，无法重建菜单');
+        }
         // 获取菜单表名（含表前缀）
         $table = (new AdminRule)->getTable();
         // 清空菜单表，自增ID从1开始
@@ -377,6 +383,9 @@ class Menus
         foreach ($files as $file) {
             // 解析菜单归属插件
             $plugin = basename(dirname($file, 2));
+            if (!in_array($plugin, $allowPlugins, true)) {
+                continue;
+            }
             $data = include $file;
             if (empty($data)) {
                 continue;

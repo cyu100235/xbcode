@@ -69,11 +69,14 @@ require 'recipe/common.php';
 | 14) 显示更详细输出（排障常用）
 |    php vendor/bin/dep deploy <环境> -vvv
 |
-| 15) 手动重建后台菜单（清空后按插件菜单文件重新导入）
+| 15) 手动重建后台菜单（清空后按已安装且已启用插件的菜单文件重新导入）
 |    php vendor/bin/dep run <环境> 'cd {{current_path}} && php webman xb-menu:recreate'
 |
 | 16) 手动同步定时任务（按插件 crontab 配置增量补齐与更新）
 |    php vendor/bin/dep run <环境> 'cd {{current_path}} && php webman xb-crontab:sync'
+|
+| 17) 手动重建数据字典（扫描各插件枚举类并重新入库）
+|    php vendor/bin/dep run <环境> 'cd {{current_path}} && php webman xb-dict:sync'
 |
 */
 
@@ -171,7 +174,7 @@ host('prod')
     ->set('deploy_path', '/www/wwwroot/prod.example.com');
 
 // 覆盖默认 deploy:release，规避当前环境下 release 阶段异常退出（exit 139）问题
-task('deploy:release', function () {
+task('deploy:release', function (): ?array {
     cd('{{deploy_path}}');
 
     // 清理残留 release 软链
@@ -210,20 +213,20 @@ task('deploy:release', function () {
 });
 
 // 覆盖默认 deploy:update_code，规避当前环境下内置任务异常退出（exit 139）问题
-task('deploy:update_code', function () {
+task('deploy:update_code', function (): ?array {
     // 直接克隆到 release_path，确保后续子模块任务可用（需要 .git 目录）
     run('GIT_SSH_COMMAND="{{remote_git_ssh_command}}" git clone --recursive -b {{branch}} {{repository}} {{deploy_path}}/release 2>&1');
     run("cd {{deploy_path}}/release && git rev-parse HEAD > REVISION");
 });
 
 // 初始化并更新 Git 子模块（首次部署及后续更新都可复用）
-task('deploy:submodule', function () {
+task('deploy:submodule', function (): ?array {
     run('cd {{release_path}} && git submodule sync --recursive');
     run('cd {{release_path}} && GIT_SSH_COMMAND="{{remote_git_ssh_command}}" git submodule update --init --recursive');
 });
 
 // 首次部署后可手动执行：dep webman:start <环境>
-task('webman:start', function () {
+task('webman:start', function (): ?array {
     // 先停止 webman
     run('cd {{current_path}} && {{bin/php}} webman stop');
     // 再启动 webman
@@ -231,7 +234,7 @@ task('webman:start', function () {
 });
 
 // 常规发布结束后重启 webman
-task('webman:restart', function () {
+task('webman:restart', function (): ?array {
     // 先停止 webman
     run('cd {{current_path}} && {{bin/php}} webman stop');
     // 再启动 webman
@@ -239,7 +242,7 @@ task('webman:restart', function () {
 });
 
 // 查看进程状态（排障时很有用）
-task('webman:status', function () {
+task('webman:status', function (): ?array {
     run('cd {{current_path}} && {{bin/php}} webman status');
 });
 
@@ -247,57 +250,68 @@ task('webman:status', function () {
 // 说明：nginx.conf 属于 shared_files，会被软链到 shared/nginx.conf 并共享给各版本，
 // 根目录的 nginx.conf 即指向该文件。首次写入后不再覆盖，
 // 避免覆盖运行时自动调整过的端口等配置。
-task('nginx:init', function () {
+task('nginx:init', function (): ?array {
     $dst = '{{current_path}}/nginx.conf';
     // 已存在且非空说明不是首次部署，保持现状
     if (test("[ -s $dst ]")) {
-        return;
+        return null;
     }
     $src = '{{current_path}}/plugin/xbCode/nginx.conf';
     if (!test("[ -f $src ]")) {
         // 注意：中文逗号属于合法的变量名字符，此处必须用 {} 明确变量边界
         warning("未找到 {$src}，跳过 nginx.conf 初始化");
-        return;
+        return null;
     }
     run("cp -f $src $dst");
 });
 
 // 部署后同步数据库表结构（以插件 install.sql 为准）
-task('db:table-sync', function () {
+task('db:table-sync', function (): ?array {
     $env = '{{current_path}}/.env';
     // 首次部署时 shared/.env 可能仅被 touch 为空文件，此时数据库配置为空，
     // 直接同步会报 "Access denied for user ''"，因此先检测 .env 已存在且内容非空。
     if (!test("[ -f $env ]") || !test("[ -s $env ]")) {
         warning("跳过表结构同步，需要执行程序安装后配置数据库连接");
-        return;
+        return null;
     }
     run('cd {{current_path}} && {{bin/php}} webman xb-table:sync');
 });
 
-// 部署后重建后台菜单（清空菜单表并按插件 config/menu.php 重新导入）
-task('db:menu-recreate', function () {
+// 部署后重建后台菜单（清空菜单表，按已安装且已启用插件的 config/menu.php 重新导入）
+task('db:menu-recreate', function (): ?array {
     $env = '{{current_path}}/.env';
     // 与表结构同步一致：首次部署 .env 为空时数据库配置不可用，跳过
     if (!test("[ -f $env ]") || !test("[ -s $env ]")) {
         warning("跳过菜单重建，需要执行程序安装后配置数据库连接");
-        return;
+        return null;
     }
     run('cd {{current_path}} && {{bin/php}} webman xb-menu:recreate');
 });
 
+// 部署后重建数据字典（扫描各插件枚举类并重新入库）
+task('db:dict-sync', function (): ?array {
+    $env = '{{current_path}}/.env';
+    // 与表结构同步一致：首次部署 .env 为空时数据库配置不可用，跳过
+    if (!test("[ -f $env ]") || !test("[ -s $env ]")) {
+        warning("跳过字典重建，需要执行程序安装后配置数据库连接");
+        return null;
+    }
+    run('cd {{current_path}} && {{bin/php}} webman xb-dict:sync');
+});
+
 // 部署后同步插件定时任务（按插件 config/crontab.php 增量补齐与更新）
-task('db:crontab-sync', function () {
+task('db:crontab-sync', function (): ?array {
     $env = '{{current_path}}/.env';
     // 与表结构同步一致：首次部署 .env 为空时数据库配置不可用，跳过
     if (!test("[ -f $env ]") || !test("[ -s $env ]")) {
         warning("跳过定时任务同步，需要执行程序安装后配置数据库连接");
-        return;
+        return null;
     }
     run('cd {{current_path}} && {{bin/php}} webman xb-crontab:sync');
 });
 
 // 执行部署后置业务类
-task('deploy:hook', function () {
+task('deploy:hook', function (): ?array {
     run('cd {{current_path}} && {{bin/php}} plugin/xbCode/hooks/deploy-hook.php');
 });
 
@@ -313,6 +327,8 @@ after('deploy:success', 'nginx:init');
 after('deploy:success', 'db:table-sync');
 // 部署成功后重建后台菜单
 after('deploy:success', 'db:menu-recreate');
+// 部署成功后重建数据字典
+after('deploy:success', 'db:dict-sync');
 // 部署成功后同步定时任务
 after('deploy:success', 'db:crontab-sync');
 // 部署成功后执行部署后置业务

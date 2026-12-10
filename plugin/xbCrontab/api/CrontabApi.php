@@ -355,18 +355,23 @@ class CrontabApi
      *
      * 以插件 config/crontab.php 为准：缺失的任务补齐，已存在的任务仅同步配置项，
      * 保留后台手工调整的任务状态与历史执行日志（不重建表、不重置自增ID）。
+     *
+     * 管理员修改保护：source_data 记录上次同步时的配置快照，
+     * 当前配置与快照不一致即视为管理员修改过，整条跳过不动，直到管理员改回一致或使用 --force。
      * @param string $pluginName 插件标识
+     * @param bool   $force 忽略快照差异，强制按配置文件同步
      * @throws \Throwable
-     * @return array{created:int, updated:int, unchanged:int, failed:array}
+     * @return array{created:int, updated:int, unchanged:int, skipped:array, failed:array}
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    public function sync(string $pluginName): array
+    public function sync(string $pluginName, bool $force = false): array
     {
         $result = [
             'created' => 0,
             'updated' => 0,
             'unchanged' => 0,
+            'skipped' => [],
             'failed' => [],
         ];
         $data = $this->getPluginCrontab($pluginName);
@@ -379,6 +384,14 @@ class CrontabApi
                     'plugin' => $pluginName,
                     'name' => $value['name'],
                 ])->find();
+                // 目标配置：以插件 config/crontab.php 为准
+                $target = $this->snapshot([
+                    'title' => $value['title'] ?? '',
+                    'type' => $value['type'] ?? '',
+                    'cron_expression' => $value['cron_expression'] ?? '',
+                    'cron_desc' => $value['cron_desc'] ?? '',
+                    'command' => $value['command'] ?? '',
+                ]);
                 // 新任务：启用状态写入
                 if (!$model) {
                     $value['state'] = '20';
@@ -386,35 +399,59 @@ class CrontabApi
                     if (empty($value['cron_desc'])) {
                         $value['cron_desc'] = CronExpressionApi::make()->parseCronExpression($value['cron_expression'] ?? '');
                     }
+                    // 记录本次同步的配置快照
+                    $value['source_data'] = json_encode($this->snapshot([
+                        'title' => $value['title'] ?? '',
+                        'type' => $value['type'] ?? '',
+                        'cron_expression' => $value['cron_expression'] ?? '',
+                        'cron_desc' => $value['cron_desc'] ?? '',
+                        'command' => $value['command'] ?? '',
+                    ]), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                     $this->add($value);
                     $result['created']++;
                     continue;
                 }
+                // 当前数据库中的配置
+                $current = $this->snapshot([
+                    'title' => (string) $model->title,
+                    'type' => (string) $model->type,
+                    'cron_expression' => (string) $model->cron_expression,
+                    'cron_desc' => (string) $model->cron_desc,
+                    'command' => (string) $model->command,
+                ]);
+                // 快照存在且与当前配置不一致：管理员修改过，整条跳过
+                $source = $this->decodeSnapshot($model->getData('source_data'));
+                if (!$force && $source && $source !== $current) {
+                    $result['skipped'][] = $value['name'];
+                    continue;
+                }
                 // 已有任务：只同步配置项，保留 state 与日志关联
-                $post = [
-                    'title' => $value['title'] ?? '',
-                    'name' => $value['name'],
-                    'plugin' => $pluginName,
-                    'type' => $value['type'] ?? '',
-                    'cron_expression' => $value['cron_expression'] ?? '',
-                    'cron_desc' => $value['cron_desc'] ?? '',
-                    'command' => $value['command'] ?? '',
-                ];
+                $post = $target;
+                $post['name'] = $value['name'];
+                $post['plugin'] = $pluginName;
                 if (empty($post['cron_desc'])) {
                     $post['cron_desc'] = CronExpressionApi::make()->parseCronExpression($post['cron_expression']);
                 }
-                // 配置无差异时跳过，避免无意义的写库与进程通知
-                $changed = false;
-                foreach ($post as $field => $fieldValue) {
-                    if ((string) $model->{$field} !== (string) $fieldValue) {
-                        $changed = true;
-                        break;
+                // 历史数据无快照：以配置为基准写入快照；若当前配置与基准不同，视为管理员修改过并冻结，
+                // 避免升级后的首次同步覆盖管理员数据（宁可漏更新也不覆盖）
+                if (!$source && !$force) {
+                    Crontab::where('id', $model->id)->update([
+                        'source_data' => json_encode($target, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    ]);
+                    if ($current !== $target) {
+                        $result['skipped'][] = $value['name'];
+                    } else {
+                        $result['unchanged']++;
                     }
+                    continue;
                 }
-                if (!$changed) {
+                // 配置无差异时跳过，避免无意义的写库与进程通知
+                if (!$force && $current === $target) {
                     $result['unchanged']++;
                     continue;
                 }
+                // 同步后刷新快照，后续重建以本次配置为基准判定是否被修改
+                $post['source_data'] = json_encode($target, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                 $this->edit((int) $model->id, $post);
                 $result['updated']++;
             } catch (\Throwable $th) {
@@ -422,6 +459,51 @@ class CrontabApi
             }
         }
         return $result;
+    }
+
+    /**
+     * 规整配置快照字段（固定键与字符串类型，便于逐字段比对）
+     * @param array $data
+     * @return array{title:string,type:string,cron_expression:string,cron_desc:string,command:string}
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    private function snapshot(array $data): array
+    {
+        return [
+            'title' => (string) ($data['title'] ?? ''),
+            'type' => (string) ($data['type'] ?? ''),
+            'cron_expression' => (string) ($data['cron_expression'] ?? ''),
+            'cron_desc' => (string) ($data['cron_desc'] ?? ''),
+            'command' => (string) ($data['command'] ?? ''),
+        ];
+    }
+
+    /**
+     * 解析配置快照
+     * @param mixed $value 快照 JSON
+     * @return array 字段不完整时返回空数组，视为无快照
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    private function decodeSnapshot(mixed $value): array
+    {
+        if (is_array($value)) {
+            $data = $value;
+        } elseif (is_string($value) && $value !== '') {
+            $data = json_decode($value, true);
+        } else {
+            $data = [];
+        }
+        if (!is_array($data) || empty($data)) {
+            return [];
+        }
+        $snapshot = $this->snapshot($data);
+        // 全部为空说明不是有效快照
+        if (implode('', $snapshot) === '') {
+            return [];
+        }
+        return $snapshot;
     }
 
     /**

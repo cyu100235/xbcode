@@ -233,7 +233,7 @@ class InstallRunner
      */
     public function precheck(): void
     {
-        foreach (PluginsApi::$systemPlugins as $name => $title) {
+        foreach (PluginsApi::SYSTEM_PLUGINS as $name => $title) {
             $class = "\\plugin\\{$name}\\api\\Install";
             if (!class_exists($class)) {
                 throw new Exception("{$name}插件安装类不存在");
@@ -261,9 +261,7 @@ class InstallRunner
     {
         // 连接数据库
         Mysql::connect($this->getDbConfig());
-        $title = '';
-        foreach (PluginsApi::$systemPlugins as $name => $pluginTitle) {
-            $title = $pluginTitle;
+        foreach (PluginsApi::SYSTEM_PLUGINS as $name => $pluginTitle) {
             $class = "\\plugin\\{$name}\\api\\Install";
             if (!class_exists($class)) {
                 throw new Exception("{$pluginTitle}插件安装类不存在");
@@ -413,7 +411,7 @@ class InstallRunner
         $this->serverPort = $port;
         $this->output->writeln("分配服务端口完成：{$port}");
         // 安装系统插件记录
-        foreach (PluginsApi::$systemPlugins as $name => $title) {
+        foreach (PluginsApi::SYSTEM_PLUGINS as $name => $title) {
             $plugin = PluginsApi::make()->get($name);
             // 安装系统插件记录
             PluginsApi::make()->install($name, $plugin, '20');
@@ -425,7 +423,7 @@ class InstallRunner
         PluginsApi::make()->getCache(true);
         // 补装系统插件的定时任务（安装阶段 xbCrontab 尚未启用，各插件任务会被跳过）
         if (class_exists('plugin\xbCrontab\api\CrontabApi') && Mysql::hasTable('crontab')) {
-            foreach (array_keys(PluginsApi::$systemPlugins) as $name) {
+            foreach (array_keys(PluginsApi::SYSTEM_PLUGINS) as $name) {
                 CrontabApi::make()->install($name);
             }
             $this->output->writeln('安装系统插件定时任务完成...');

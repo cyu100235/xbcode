@@ -13,6 +13,7 @@ CREATE TABLE `xb_crontab` (
   `cron_expression` varchar(100) NOT NULL DEFAULT '' COMMENT 'Cron表达式',
   `cron_desc` varchar(100) NOT NULL DEFAULT '' COMMENT '周期描述',
   `command` varchar(255) DEFAULT NULL COMMENT '执行命令',
+  `source_data` text COMMENT '上次同步时的配置快照（JSON对象），与当前配置不同即视为管理员修改过',
   `last_time` datetime DEFAULT NULL COMMENT '最后执行时间',
   `error` mediumtext COMMENT '错误原因',
   PRIMARY KEY (`id`) USING BTREE

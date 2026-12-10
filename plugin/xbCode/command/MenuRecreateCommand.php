@@ -17,7 +17,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 /**
  * 重建后台菜单
  *
- * 清空菜单表并重置自增ID，再以各插件 config/menu.php 为准重新导入。
+ * 清空菜单表并重置自增ID，再以已安装且已启用插件的 config/menu.php 为准重新导入。
  *
  * 命令示例：
  *   php webman xb-menu:recreate
@@ -41,7 +41,7 @@ class MenuRecreateCommand extends Command
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    protected static $defaultDescription = '重建后台菜单（清空后按插件菜单文件重新导入）';
+    protected static $defaultDescription = '重建后台菜单（清空后按已安装且已启用插件的菜单文件重新导入）';
 
     /**
      * 执行命令

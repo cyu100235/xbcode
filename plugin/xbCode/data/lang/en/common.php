@@ -461,6 +461,7 @@ return array (
   '没有状态图标' => 'No status icon',
   '没有状态标签' => 'No status label',
   '没有需要保存的数据' => 'No data to save',
+  '没有已安装且已启用的插件，无法重建菜单' => 'No installed and enabled plugins; cannot rebuild menus',
   '注意：' => 'Note：',
   '浅色' => 'Light',
   '浏览器标识' => 'Browser Identifier',

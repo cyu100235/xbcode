@@ -57,6 +57,7 @@ class CrontabSyncCommand extends Command
     protected function configure()
     {
         $this->addOption('plugin', null, InputOption::VALUE_REQUIRED, '仅同步指定插件（插件目录名）', '');
+        $this->addOption('force', null, InputOption::VALUE_NONE, '忽略管理员修改保护，强制按配置文件同步');
     }
 
     /**
@@ -70,6 +71,7 @@ class CrontabSyncCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $plugin = (string)$input->getOption('plugin');
+        $force = (bool)$input->getOption('force');
 
         // 定时任务插件未安装或数据表缺失时无法同步
         if (!Mysql::hasTable('crontab')) {
@@ -84,13 +86,18 @@ class CrontabSyncCommand extends Command
             $plugins = array_column(PluginsApi::make()->getEnabledList(), 'name');
         }
 
-        $summary = ['created' => 0, 'updated' => 0, 'unchanged' => 0];
+        $summary = ['created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0];
+        $skipped = [];
         $failed = [];
         foreach ($plugins as $name) {
-            $result = CrontabApi::make()->sync($name);
+            $result = CrontabApi::make()->sync($name, $force);
             $summary['created'] += $result['created'];
             $summary['updated'] += $result['updated'];
             $summary['unchanged'] += $result['unchanged'];
+            $summary['skipped'] += count($result['skipped']);
+            foreach ($result['skipped'] as $task) {
+                $skipped[] = "{$name}/{$task}";
+            }
             foreach ($result['failed'] as $error) {
                 $failed[] = "{$name} {$error}";
             }
@@ -100,12 +107,19 @@ class CrontabSyncCommand extends Command
             $output->writeln("<fg=red>ERROR {$error}</fg=red>");
         }
         $output->writeln(sprintf(
-            '完成：新建 %d，更新 %d，无变化 %d，失败 %d',
+            '完成：新建 %d，更新 %d，无变化 %d，跳过 %d（管理员已修改），失败 %d',
             $summary['created'],
             $summary['updated'],
             $summary['unchanged'],
+            $summary['skipped'],
             count($failed)
         ));
+        if ($skipped) {
+            $output->writeln('<comment>已跳过以下被管理员修改过的任务（保持原样）：</comment>');
+            foreach ($skipped as $task) {
+                $output->writeln("  - {$task}");
+            }
+        }
 
         // 单条任务失败不视为命令失败，避免中断部署流程
         return self::SUCCESS;

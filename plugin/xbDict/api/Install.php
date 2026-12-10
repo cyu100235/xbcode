@@ -9,6 +9,8 @@
  */
 namespace plugin\xbDict\api;
 
+use Throwable;
+use support\Log;
 use plugin\xbCode\base\BasePlugin;
 
 /**
@@ -20,6 +22,9 @@ class Install extends BasePlugin
 {
     /**
      * 安装
+     *
+     * 安装完成后立即扫描 plugin 目录下所有插件的 enum、app/enum 枚举类并写入字典，
+     * 后续插件的安装、启用与卸载由事件监听同步（见 app/events/DictPluginEvent）。
      * @param string $version
      * @param mixed $context
      * @return void
@@ -30,7 +35,8 @@ class Install extends BasePlugin
     {
         // 执行安装
         parent::install($version, $context);
-        // 可以继续编写你自己安装流程...
+        // 扫描全部插件的枚举类入库
+        $this->syncAll();
     }
 
     /**
@@ -44,6 +50,24 @@ class Install extends BasePlugin
     public function update(string $version, mixed $context = null)
     {
         parent::update($version, $context);
+        // 版本升级后补齐字典数据（表结构由 update/<版本号>.sql 创建）
+        $this->syncAll();
+    }
+
+    /**
+     * 扫描全部插件的枚举类
+     * @return void
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected function syncAll(): void
+    {
+        try {
+            DictApi::installAction()->syncAll();
+        } catch (Throwable $th) {
+            // 字典同步失败不影响插件安装与升级
+            Log::error('扫描枚举类写入字典失败：' . $th->getMessage());
+        }
     }
 
     /**
@@ -58,16 +82,5 @@ class Install extends BasePlugin
     {
         parent::uninstall($version, $context);
         // 可以继续编写你自己卸载流程...
-    }
-
-    /**
-     * 获取插件配置
-     * @return array
-     * @copyright 贵州积木云网络科技有限公司
-     * @author 楚羽幽 958416459@qq.com
-     */
-    public function config()
-    {
-        return $this->getPanelConfig($this->name);
     }
 }
