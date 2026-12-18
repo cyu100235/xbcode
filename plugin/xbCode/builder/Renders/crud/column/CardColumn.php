@@ -44,7 +44,10 @@ trait CardColumn
         }
         $data = [
             'title' => "<%= this.{$fields['title']} %>",
-            'avatarClassName' => 'thumb-sm',
+            // thumb-sm 保留原样式；xb-card-avatar 标记本头像来自卡片列，xb-card-avatar-preview 表示允许点击放大
+            'avatarClassName' => 'thumb-sm xb-card-avatar xb-card-avatar-preview',
+            // 头像图片统一由前端样式固定为 40×40，xb-card-avatar-img 用于精确命中卡片列头像
+            'imageClassName' => 'xb-card-avatar-img',
         ];
         if (!empty($fields['subTitle'])) {
             $data['description'] = "<%= this.{$fields['subTitle']} %>";

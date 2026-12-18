@@ -3,7 +3,7 @@
         'name' => 'xbcode/xbcode',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => '68d2f9ecae3493e03cfcec21e93db1ac89a7e821',
+        'reference' => '12b2b77899f44a6df3231b0d83397815c68868c5',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -1004,7 +1004,7 @@
         'xbcode/xbcode' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => '68d2f9ecae3493e03cfcec21e93db1ac89a7e821',
+            'reference' => '12b2b77899f44a6df3231b0d83397815c68868c5',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

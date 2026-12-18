@@ -132,8 +132,13 @@ class PluginsController extends BaseController
     {
         $name = request()->post('name', '');
         $value = request()->post('value', '');
+        // 批量操作标识：由调用方统一提示结果，逐条请求不再弹出通知
+        $batch = request()->post('batch', '');
         $message = $value === '20' ? '启用' : '禁用';
         PluginsApi::make()->state($name, $value);
+        if (!empty($batch)) {
+            return $this->successRes();
+        }
         return $this->success("插件状态 {$message} 成功");
     }
 

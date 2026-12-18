@@ -4,6 +4,10 @@
  * 由多语言插件按插件归属拆分生成，本插件独立维护
  */
 return array (
+  '留空使用内置配色，支持纯色与渐变色' => 'Leave blank to use the built-in color scheme; solid colors and gradients are supported',
+  '选择内置渐变配色，保存时写入侧边栏背景色；清空后以取色器纯色为准' => 'Choose a built-in gradient; on save it is written to the sidebar background color; when cleared, the color picker solid color takes effect',
+  '登录令牌有效期' => 'Login Token Validity',
+  '后台登录令牌有效时长，单位：小时，默认 24；填 0 或留空按 24 处理，仅对之后登录的账号生效' => 'Admin login token validity in hours, default 24; 0 or blank is treated as 24; only affects accounts logging in afterwards',
   '-插件说明' => '- Plugin description',
   '11月01日' => 'Nov 01',
   '11月02日' => 'Nov 02',
@@ -151,6 +155,10 @@ return array (
   '否' => 'No',
   '含' => 'Contains',
   '启用' => 'Enabled',
+  '一键启用' => 'Enable All',
+  '是否启用全部插件？' => 'Enable all plugins?',
+  '全部插件启用完成' => 'All plugins enabled',
+  '全部插件启用完成，{failed} 个启用失败' => 'All plugins enabled, {failed} failed',
   '启用/禁用插件' => 'Enable/Disable Plugin',
   '启用Redis缓存' => 'Enable Redis cache',
   '响应数据格式错误' => 'Invalid response data format',

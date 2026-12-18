@@ -33,7 +33,7 @@ class PluginStateEvent
             return;
         }
         // 获取该插件菜单
-        $menus = config("plugin.{$name}.menu", []);
+        $menus = static::getPluginMenus($name);
         $menus = MenuChecked::menuTreeTo2D($menus);
         foreach ($menus as $item) {
             $path = $item['path'] ?? '';
@@ -73,6 +73,31 @@ class PluginStateEvent
             }
             $model->save(['state' => $value]);
         }
+    }
+
+    /**
+     * 获取插件菜单数据
+     *
+     * 菜单配置在进程启动时载入内存；插件目录晚于进程启动落盘（如安装后未重启）
+     * 时内存中取不到菜单，需回退读取插件磁盘上的菜单文件，
+     * 否则启用插件时找不到菜单，状态无法同步。
+     * @param string $name 插件标识
+     * @return array
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected static function getPluginMenus(string $name)
+    {
+        $menus = config("plugin.{$name}.menu", []);
+        if (!empty($menus)) {
+            return $menus;
+        }
+        $file = base_path() . "/plugin/{$name}/config/menu.php";
+        if (!is_file($file)) {
+            return [];
+        }
+        $menus = include $file;
+        return is_array($menus) ? $menus : [];
     }
 
     /**

@@ -10,6 +10,8 @@
  */
 namespace plugin\xbCode\builder\Renders\crud\column;
 
+use plugin\xbCode\builder\Components\Tpl;
+use plugin\xbCode\builder\Components\Button;
 use plugin\xbCode\builder\Components\Table\TableColumn;
 use plugin\xbCode\builder\Components\Table\KeyValueLinkColumn;
 
@@ -18,6 +20,8 @@ use plugin\xbCode\builder\Components\Table\KeyValueLinkColumn;
  *
  * 把单元格内的多个字段组合成若干行「标签：值」，
  * 适用于「昵称/账号」「IP/编号」「今日值/累计值」这类同格多行展示。
+ * 某一行配置了 `onEvent` / `link` 时，该行单独渲染为可点击行（点击只在该行生效），
+ * 其余行保持纯展示，单元格本身不挂点击事件。
  * @copyright 贵州积木云网络科技有限公司
  * @author 楚羽幽 958416459@qq.com
  */
@@ -35,7 +39,13 @@ trait KeyValueColumn
      * - `style` 整行样式，数组或 CSS 字符串
      * - `valueStyle` 值文本样式，数组或 CSS 字符串
      * - `valueClass` 值文本类名
+     * - `suffix` 值后面的附加内容，原样输出 HTML，可含 amis 表达式
      * - `tpl` 直接指定该行 HTML，设置后忽略上面几项
+     * - `filter` 点击该行时回填筛选表单并提交查询，值形如 `['字段' => '取值']`，
+     *   自动带上筛选表单ID，执行条件默认取本行 `field` 非空
+     * - `link` 点击该行单页跳转
+     * - `expression` 行级动作的执行条件表达式，留空时按 `field` 非空
+     * - `onEvent` 该行的自定义 amis 事件（上面的便捷写法不满足时使用）
      * @param callable|array $option 列配置
      * @param array $tpl 容器配置
      * - `separator` 标签与值之间的分隔符，默认 `：`
@@ -47,10 +57,163 @@ trait KeyValueColumn
      */
     public function addColumnKeyValue(string $name, string $label, array $items, callable|array $option = [], array $tpl = [])
     {
+        // 含行级动作时改由逐行组件拼装：动作只能挂在对应行上，
+        // 整格不再生成点击事件，避免点空白处误触发跳转或筛选
+        if ($this->hasKeyValueRowEvent($items)) {
+            /** @var TableColumn */
+            $component = $this->useCustomColumn(TableColumn::class, $name, $label, $option);
+            $component->type('wrapper');
+            $component->textOverflow('default');
+            // 纵向排列，各行按单元格宽度铺满，行内动作的热区才能覆盖整行；
+            // wrapper 默认带 cxd-Wrapper--md 的 padding（var(--gap-md)），表格单元格内需内联清零
+            $wrapperStyle = [
+                'display' => 'flex',
+                'flex-direction' => 'column',
+                'align-items' => 'stretch',
+                'padding' => '0',
+            ];
+            if (isset($tpl['style']) && is_array($tpl['style'])) {
+                $wrapperStyle = array_merge($wrapperStyle, $tpl['style']);
+            }
+            $component->style($wrapperStyle);
+            $component->body($this->buildKeyValueRows($items, $tpl));
+            return $component;
+        }
         /** @var KeyValueLinkColumn|TableColumn */
         $component = $this->useCustomColumn(new KeyValueLinkColumn($this->getUrl()), $name, $label, $option);
         $component->tpl($this->buildKeyValueTpl($items, $tpl));
         return $component;
+    }
+
+    /**
+     * 是否存在行级动作配置
+     * @param array $items 行配置
+     * @return bool
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected function hasKeyValueRowEvent(array $items): bool
+    {
+        foreach ($items as $item) {
+            if ($this->buildKeyValueRowEvent((array) $item) !== null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 构建逐行组件
+     *
+     * 普通行渲染为模板组件；配置了行级动作的行渲染为链接样式的按钮，
+     * 按钮撑满整行宽度，使该行的空白处同样可点击。
+     * @param array $items 行配置
+     * @param array $tpl 容器配置
+     * @return array
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected function buildKeyValueRows(array $items, array $tpl = []): array
+    {
+        $separator = (string) ($tpl['separator'] ?? '：');
+        $rows = [];
+        foreach ($items as $item) {
+            $item = (array) $item;
+            $html = $this->buildKeyValueLine($item, $separator);
+            $event = $this->buildKeyValueRowEvent($item);
+            if ($event === null) {
+                $rows[] = Tpl::make()->tpl($html);
+                continue;
+            }
+            $button = new Button();
+            $button->level('link');
+            $button->block(true);
+            $button->style([
+                'padding' => '0',
+                'text-align' => 'left',
+            ]);
+            $button->body([Tpl::make()->tpl($html)]);
+            $button->onEvent($event);
+            $rows[] = $button;
+        }
+        return $rows;
+    }
+
+    /**
+     * 取行的点击事件配置
+     *
+     * 支持三种写法，优先级从高到低：
+     * 1. `filter` 点击该行回填筛选表单并提交查询（最常用，只需写字段与取值）；
+     * 2. `link` 点击该行单页跳转；
+     * 3. `onEvent` 直接传 amis 事件，适合自定义动作。
+     * @param array $item 行配置
+     * @return array|null 无事件时返回 null
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected function buildKeyValueRowEvent(array $item): ?array
+    {
+        if (!empty($item['filter']) && is_array($item['filter'])) {
+            return $this->buildKeyValueFilterEvent($item);
+        }
+        $link = trim((string) ($item['link'] ?? ''));
+        if ($link !== '') {
+            return [
+                'click' => [
+                    'actions' => [
+                        [
+                            'actionType' => 'link',
+                            'args' => ['link' => $link],
+                        ],
+                    ],
+                ],
+            ];
+        }
+        if (!empty($item['onEvent']) && is_array($item['onEvent'])) {
+            return $item['onEvent'];
+        }
+        return null;
+    }
+
+    /**
+     * 构建「回填筛选表单并提交查询」的点击事件
+     *
+     * 效果与手动填写筛选条件后点「查询」一致：
+     * 先把 `filter` 的字段写进顶部筛选表单，再提交该表单刷新列表。
+     * 执行条件默认取本行的 `field`（该字段为空时不执行），可用 `expression` 覆盖。
+     * @param array $item 行配置
+     * @return array
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected function buildKeyValueFilterEvent(array $item): array
+    {
+        $filterId = $this->getFilterId();
+        $expression = trim((string) ($item['expression'] ?? ''));
+        if ($expression === '') {
+            $field = trim((string) ($item['field'] ?? ''));
+            $expression = $field === '' ? '' : '${' . $field . '}';
+        }
+        $setValue = [
+            'actionType' => 'setValue',
+            'componentId' => $filterId,
+            'args' => [
+                'value' => (array) $item['filter'],
+            ],
+        ];
+        $submit = [
+            'actionType' => 'submit',
+            'componentId' => $filterId,
+        ];
+        if ($expression !== '') {
+            $setValue['expression'] = $expression;
+            $submit['expression'] = $expression;
+        }
+        return [
+            'click' => [
+                'actions' => [$setValue, $submit],
+            ],
+        ];
     }
 
     /**
@@ -106,7 +269,9 @@ trait KeyValueColumn
         $valueClass = trim((string) ($item['valueClass'] ?? ''));
         $valueAttrs = ($valueClass === '' ? '' : ' class="' . htmlspecialchars($valueClass, ENT_QUOTES) . '"')
             . $this->buildKeyValueStyleAttr($item['valueStyle'] ?? '');
-        return '<div' . $rowAttrs . '>' . $text . '<span' . $valueAttrs . '>' . $value . '</span></div>';
+        // suffix 为原样输出的 HTML（可含 amis 表达式），用于在值后面追加补充信息
+        $suffix = (string) ($item['suffix'] ?? '');
+        return '<div' . $rowAttrs . '>' . $text . '<span' . $valueAttrs . '>' . $value . '</span>' . $suffix . '</div>';
     }
 
     /**

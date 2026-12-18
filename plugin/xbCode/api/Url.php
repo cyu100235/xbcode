@@ -151,7 +151,7 @@ class Url implements JsonSerializable
     public function plugin(string|bool $plugin = '')
     {
         if (empty($plugin) && $plugin !== false) {
-            $plugin = empty(request()->plugin) ? '' : request()->plugin;
+            $plugin = empty(request()?->plugin) ? '' : request()->plugin;
         }
         if ($plugin === false) {
             $plugin = '';
@@ -182,7 +182,8 @@ class Url implements JsonSerializable
     public function getSchema(): string
     {
         if (empty($this->schema)) {
-            $header = request()->header();
+            // 命令行（如 xb-install）下没有请求对象，取默认协议
+            $header = request() ? request()->header() : [];
             $schema = 'http';
             if (!empty($header['origin'])) {
                 if (str_contains($header['origin'], 'http://')) {
@@ -218,7 +219,7 @@ class Url implements JsonSerializable
         if (empty($this->schema)) {
             $this->schema();
         }
-        $this->domain = $domain ?: request()->host();
+        $this->domain = $domain ?: (request() ? request()->host() : '');
         return $this;
     }
 
@@ -232,7 +233,7 @@ class Url implements JsonSerializable
     public function module(string|bool $value = '')
     {
         if (empty($value) && $value !== false) {
-            $value = empty(request()->app) ? '' : request()->app;
+            $value = empty(request()?->app) ? '' : request()->app;
         }
         if ($value === false) {
             $value = '';
@@ -252,7 +253,7 @@ class Url implements JsonSerializable
     {
         if (empty($value)) {
             $controller = '';
-            if (!empty(request()->controller)) {
+            if (!empty(request()?->controller)) {
                 $controller = request()->controller;
             }
             $_suffix = config('plugin.xbCode.app.controller_suffix', 'Controller');
@@ -273,7 +274,7 @@ class Url implements JsonSerializable
     public function action(string $value = '')
     {
         if (empty($value)) {
-            $value = empty(request()->action) ? '' : request()->action;
+            $value = empty(request()?->action) ? '' : request()->action;
         }
         $this->action = $value;
         return $this;

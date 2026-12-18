@@ -36,4 +36,25 @@ namespace plugin\xbCode\builder\Components;
 class Card extends BaseSchema
 {
     public string $type = 'card';
+
+    /**
+     * 开关卡片头像点击放大
+     *
+     * addColumnCard 默认允许放大；调用 avatarPreview(false) 关闭。
+     * @param bool $enable 是否允许点击头像查看大图
+     * @return static
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public function avatarPreview(bool $enable = true)
+    {
+        $header = (array) $this->getVariable('header');
+        $className = trim((string) ($header['avatarClassName'] ?? ''));
+        $className = trim(preg_replace('/\s+/', ' ', str_replace('xb-card-avatar-preview', '', $className)));
+        if ($enable) {
+            $className = trim($className . ' xb-card-avatar-preview');
+        }
+        $header['avatarClassName'] = $className;
+        return $this->header($header);
+    }
 }

@@ -4,6 +4,7 @@
  * 本插件独立维护
  */
 return array (
+  '示例菜单' => 'Sample Menu',
   '${title} - 导出插件数据' => '${title} - Export Plugin Data',
   '${title} - 构建插件补丁包' => '${title} - Build Plugin Patch Package',
   '${title} - 查看插件详情' => '${title} - View Plugin Details',

@@ -1,6 +1,6 @@
 {
     "title" : "积木云",
-    "version" : "1.0.32",
+    "version" : "1.0.38",
     "home_url" : "http://www.xbcode.net",
     "desc": "积木云核心框架，提供插件化开发基础能力",
     "author":"积木云",
@@ -29,7 +29,7 @@
         "think\\DbManager": "topthink/think-orm:v3.0.34",
         "Webman\\ThinkOrm\\ThinkOrm": "webman/think-orm:~2.1",
         "Webman\\RedisQueue\\Client" : "webman/redis-queue",
-        "GuzzleHttp\\Client" : "guzzlehttp/guzzle:7.10.0",
+        "GuzzleHttp\\Client" : "guzzlehttp/guzzle:7.15.3",
         "Deployer\\Deployer": "deployer/deployer:~7.5"
     },
     "plugins": {}

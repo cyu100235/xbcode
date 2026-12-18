@@ -177,9 +177,9 @@ host('prod')
 task('deploy:release', function (): ?array {
     cd('{{deploy_path}}');
 
-    // 清理残留 release 软链
-    if (test('[ -h release ]')) {
-        run('rm release');
+    // 清理残留 release（失败部署可能遗留普通目录，只判断软链会漏掉）
+    if (test('[ -e release ] || [ -h release ]')) {
+        run('rm -rf {{deploy_path}}/release');
     }
 
     $latest = run('cat .dep/latest_release || echo 0');
@@ -215,8 +215,8 @@ task('deploy:release', function (): ?array {
 // 覆盖默认 deploy:update_code，规避当前环境下内置任务异常退出（exit 139）问题
 task('deploy:update_code', function (): ?array {
     // 直接克隆到 release_path，确保后续子模块任务可用（需要 .git 目录）
-    run('GIT_SSH_COMMAND="{{remote_git_ssh_command}}" git clone --recursive -b {{branch}} {{repository}} {{deploy_path}}/release 2>&1');
-    run("cd {{deploy_path}}/release && git rev-parse HEAD > REVISION");
+    run('GIT_SSH_COMMAND="{{remote_git_ssh_command}}" git clone --recursive -b {{branch}} {{repository}} {{release_path}} 2>&1');
+    run("cd {{release_path}} && git rev-parse HEAD > REVISION");
 });
 
 // 初始化并更新 Git 子模块（首次部署及后续更新都可复用）

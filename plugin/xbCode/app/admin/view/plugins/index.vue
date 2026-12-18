@@ -10,6 +10,14 @@
                     </div>
                 </div>
                 <div class="user">
+                    <!-- 一键启用：仅针对已安装且未启用的插件 -->
+                    <el-button type="success" v-if="enableableList.length" :loading="enablingAll"
+                        @click="hanldeEnableAll">
+                        <template #icon>
+                            <XbIcons icon="Check" />
+                        </template>
+                        <span>{{ t('一键启用') }}</span>
+                    </el-button>
                     <el-button type="primary" @click="hanldImport">
                         <template #icon>
                             <XbIcons icon="Plus" />
@@ -168,6 +176,8 @@ export default {
             loadingObj: {
                 state: true,
             },
+            // 一键启用进行中
+            enablingAll: false,
             datalist: [],
         }
     },
@@ -176,11 +186,15 @@ export default {
         locale() {
             return this.$xbcode?.language?.locale ?? 'zh_CN'
         },
+        // 可一键启用的插件：已安装且未启用
+        enableableList() {
+            return this.datalist.filter((item) => item.install === '20' && item.state === '10')
+        },
         // 翻译文案：读取 locale 建立响应式依赖，切换语言后 computed 自动重算
         t() {
             const translate = this.$xbcode?.t
             this.locale
-            return (text) => (translate ? translate(text) : text)
+            return (text, params) => (translate ? translate(text, params) : text)
         },
         // 顶部 tab 列表（标题随语言切换）
         tabsList() {
@@ -334,6 +348,38 @@ export default {
                 }).catch((err) => {
                     this.$xbcode.useNotify(err.message, 'error')
                 });
+            })
+        },
+        // 一键启用所有已安装未启用的插件
+        hanldeEnableAll() {
+            const list = this.enableableList
+            if (!list.length) {
+                return
+            }
+            this.$xbcode.useConfirm(this.t('是否启用全部插件？'), 'success').then(async () => {
+                const url = 'app/xbCode/admin/Plugins/state'
+                this.enablingAll = true
+                let failed = 0
+                // 逐个启用，避免并发写入插件状态与菜单缓存；batch 标识让后端不再逐条通知
+                for (const item of list) {
+                    try {
+                        await this.$xbcode.usePut(url, {
+                            name: item.name,
+                            value: '20',
+                            batch: '20',
+                        })
+                    } catch (err) {
+                        failed++
+                    }
+                }
+                this.enablingAll = false
+                this.getPlugins()
+                const result = failed
+                    ? this.t('全部插件启用完成，{failed} 个启用失败', { failed })
+                    : this.t('全部插件启用完成')
+                this.$xbcode.useNotify(result, failed ? 'warning' : 'success')
+            }).catch(() => {
+                this.enablingAll = false
             })
         },
         // 获取插件列表
