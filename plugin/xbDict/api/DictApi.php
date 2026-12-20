@@ -41,6 +41,22 @@ class DictApi
     public const CACHE_PREFIX = 'xb_dict_enum_';
 
     /**
+     * 字典所属插件选项缓存键
+     * @var string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected const PLUGIN_OPTIONS_CACHE_KEY = 'xb_dict_enum_plugin_options';
+
+    /**
+     * 插件选项缓存时长（秒）：字典同步 / 保存后主动清理
+     * @var int
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected const PLUGIN_OPTIONS_CACHE_TTL = 60;
+
+    /**
      * 数据表是否存在的检测结果
      * @var bool|null
      * @copyright 贵州积木云网络科技有限公司
@@ -86,6 +102,14 @@ class DictApi
      */
     public static function pluginOptions(): array
     {
+        try {
+            $cached = Cache::get(self::PLUGIN_OPTIONS_CACHE_KEY);
+            if (is_array($cached)) {
+                return $cached;
+            }
+        } catch (Throwable $e) {
+            // 缓存不可用时直接回源数据库
+        }
         if (!static::tableReady()) {
             return [];
         }
@@ -107,7 +131,27 @@ class DictApi
                 'value' => $name,
             ];
         }
+        try {
+            Cache::set(self::PLUGIN_OPTIONS_CACHE_KEY, $options, self::PLUGIN_OPTIONS_CACHE_TTL);
+        } catch (Throwable $e) {
+            // 缓存写入失败不影响本次返回
+        }
         return $options;
+    }
+
+    /**
+     * 清理字典插件选项缓存
+     * @return void
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected static function clearPluginOptionsCache(): void
+    {
+        try {
+            Cache::delete(self::PLUGIN_OPTIONS_CACHE_KEY);
+        } catch (Throwable $e) {
+            // 缓存不可用时等待自然过期
+        }
     }
 
     /**
@@ -230,6 +274,7 @@ class DictApi
         foreach (array_unique(array_merge($oldNames, $scanned)) as $name) {
             static::forget($name);
         }
+        static::clearPluginOptionsCache();
         return ['synced' => $synced, 'skipped' => $skipped];
     }
 
@@ -279,6 +324,7 @@ class DictApi
                 'source_data' => $dict,
             ]);
             static::forget($class);
+            static::clearPluginOptionsCache();
             return $row['dict_data'];
         }
         return [];
@@ -304,6 +350,7 @@ class DictApi
         foreach ($names as $name) {
             static::forget($name);
         }
+        static::clearPluginOptionsCache();
     }
 
     /**
@@ -332,6 +379,7 @@ class DictApi
                 static::forget($name);
             }
         }
+        static::clearPluginOptionsCache();
         return $result;
     }
 
@@ -411,6 +459,7 @@ class DictApi
             'dict_data' => static::encode($dict),
         ]);
         static::forget((string) $model->class_namespace);
+        static::clearPluginOptionsCache();
         return $dict;
     }
 
@@ -430,7 +479,7 @@ class DictApi
             if (!is_dir($path)) {
                 continue;
             }
-            $files = glob($path . '/*.php') ?: [];
+            $files = xb_glob($path . '/*.php') ?: [];
             foreach ($files as $file) {
                 $row = $this->parse($file);
                 if ($row) {

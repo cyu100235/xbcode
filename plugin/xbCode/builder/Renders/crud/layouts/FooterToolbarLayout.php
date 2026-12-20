@@ -78,7 +78,8 @@ trait FooterToolbarLayout
 
     /**
      * 添加底部批量操作下拉按钮
-     * 回调内通过 addBulkAction* 添加的按钮会收进下拉菜单，鼠标移入按钮即展开全部菜单项
+     * 回调内通过 addBulkAction* 添加的按钮会收进下拉菜单，鼠标移入按钮即展开全部菜单项；
+     * 回调内也可通过 addBulkActionGroup 将按钮按分组展示
      * @param string $title 按钮文本
      * @param callable $callback 回调函数，参数为当前构建器
      * @return \plugin\xbCode\builder\Components\DropdownButton
@@ -89,8 +90,8 @@ trait FooterToolbarLayout
     {
         /** @var \plugin\xbCode\builder\Components\DropdownButton */
         $component = $this->createButtonDropdown($title);
-        // 鼠标移入即展开菜单
-        $component->trigger('hover');
+        // 点击展开菜单
+        $component->trigger('click');
         $component->className('xb-bulk-dropdown');
         // 开启下拉收集，回调内的批量按钮改为收进菜单
         $this->bulkDropdown = true;
@@ -100,6 +101,35 @@ trait FooterToolbarLayout
         $component->buttons($this->normalizeBulkDropdownButtons($this->bulkDropdownActions));
         $this->bulkActions[] = $component;
         return $component;
+    }
+
+    /**
+     * 添加批量操作分组
+     * 只能在下拉批量操作回调内使用，分组内的按钮通过 addBulkAction* 添加，
+     * 渲染为下拉菜单中的独立分组（标题 + 该组按钮）
+     * @param string $title 分组标题
+     * @param callable $callback 回调函数，参数为当前构建器
+     * @return $this
+     * @throws \Exception
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public function addBulkActionGroup(string $title, callable $callback)
+    {
+        if (!$this->bulkDropdown) {
+            throw new \Exception('批量操作分组只能在下拉批量操作回调内使用');
+        }
+        // 暂存外层按钮，让回调内添加的按钮只收集到当前分组
+        $outerActions = $this->bulkDropdownActions;
+        $this->bulkDropdownActions = [];
+        $callback($this);
+        $groupActions = $this->bulkDropdownActions;
+        $this->bulkDropdownActions = $outerActions;
+        $this->bulkDropdownActions[] = [
+            'label' => $title,
+            'children' => $groupActions,
+        ];
+        return $this;
     }
 
     /**
@@ -121,8 +151,9 @@ trait FooterToolbarLayout
 
     /**
      * 转换下拉菜单内的批量按钮样式
-     * 下拉菜单项自带整行样式，按钮的级别与配色会让整条菜单变成实心色块，
-     * 因此这里去掉按钮级别和纯配色类名，保持菜单项样式统一
+     * 分组节点递归处理，空分组直接丢弃；下拉菜单项自带整行样式，
+     * 按钮的级别与配色会让整条菜单变成实心色块，因此去掉按钮级别和纯配色类名，
+     * 保持菜单项样式统一
      * @param array $buttons 按钮组件列表
      * @return array
      * @copyright 贵州积木云网络科技有限公司
@@ -130,7 +161,17 @@ trait FooterToolbarLayout
      */
     protected function normalizeBulkDropdownButtons(array $buttons)
     {
-        foreach ($buttons as $button) {
+        foreach ($buttons as $key => $button) {
+            // 分组节点：递归处理分组内的按钮
+            if (is_array($button) && isset($button['children']) && is_array($button['children'])) {
+                $children = $this->normalizeBulkDropdownButtons($button['children']);
+                if (empty($children)) {
+                    unset($buttons[$key]);
+                    continue;
+                }
+                $buttons[$key]['children'] = $children;
+                continue;
+            }
             if (!is_object($button)) {
                 continue;
             }
@@ -142,7 +183,7 @@ trait FooterToolbarLayout
             }
             unset($button->level);
         }
-        return $buttons;
+        return array_values($buttons);
     }
 
     /**

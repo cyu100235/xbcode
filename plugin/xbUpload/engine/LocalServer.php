@@ -33,7 +33,7 @@ class LocalServer extends Server
     public function upload(string $save_dir, ?array $callback = null)
     {
         // 上传目录
-        $path = public_path() . '/' . $save_dir;
+        $path = xb_public_path($save_dir);
         // 检测目录是否存在
         if (!is_dir($path)) {
             mkdir($path, 0777, true);
@@ -57,7 +57,7 @@ class LocalServer extends Server
      */
     public function exist(string $filePath)
     {
-        return file_exists(public_path($filePath));
+        return file_exists(xb_public_path($filePath));
     }
 
     /**
@@ -113,7 +113,7 @@ class LocalServer extends Server
     {
         try {
             // 检测附件目录是否可写
-            $path = public_path() . '/attachment';
+            $path = xb_public_path('attachment');
             if (!is_dir($path)) {
                 mkdir($path, 0777, true);
             }
@@ -148,7 +148,7 @@ class LocalServer extends Server
             // 文件所在目录
             $fileName = substr_replace($fileName, "", 0, 1);
         }
-        $filePath = public_path() . "{$fileName}";
+        $filePath = xb_public_path(ltrim($fileName, '/'));
         if (!file_exists($filePath)) {
             return unlink($filePath);
         }

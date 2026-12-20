@@ -83,9 +83,19 @@ class InitCopy
             'remarks' => '替换process配置文件完成...'
         ],
         [
+            'from' => '/plugin/xbCode/data/config/staticphp.php',
+            'to' => '/config/plugin/tinywan/staticphp/app.php',
+            'remarks' => '替换StaticPHP打包配置文件完成...'
+        ],
+        [
             'from' => '/plugin/xbCode/data/deploy.php',
             'to' => '/deploy.php',
             'remarks' => '替换deploy发布脚本文件完成...'
+        ],
+        [
+            'from' => '/plugin/xbCode/data/deploy.binary.php',
+            'to' => '/deploy.binary.php',
+            'remarks' => '复制单文件部署脚本文件完成...'
         ],
         [
             'from' => '/plugin/xbCode/data/gitignore.tpl',

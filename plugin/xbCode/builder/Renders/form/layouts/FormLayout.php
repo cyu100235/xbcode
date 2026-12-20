@@ -34,6 +34,7 @@ use plugin\xbCode\builder\Renders\form\rows\InputRow;
 use plugin\xbCode\builder\Renders\form\rows\RadioRow;
 use plugin\xbCode\builder\Renders\form\rows\AlertRow;
 use plugin\xbCode\builder\Renders\form\rows\SelectRow;
+use plugin\xbCode\builder\Renders\form\rows\OptionSelectRow;
 use plugin\xbCode\builder\Renders\form\rows\StaticRow;
 use plugin\xbCode\builder\Renders\form\rows\SwitchRow;
 use plugin\xbCode\builder\Renders\form\rows\VditorRow;
@@ -113,6 +114,7 @@ trait FormLayout
     use HiddenRow;
     use StaticRow;
     use SelectRow;
+    use OptionSelectRow;
     use SwitchRow;
     use VditorRow;
     use DividerRow;

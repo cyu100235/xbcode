@@ -129,6 +129,9 @@ class ChannelClient
      */
     public static function deleteConfig()
     {
+        if (is_phar()) {
+            return;
+        }
         $configPath = config_path() . '/plugin/webman/channel/process.php';
         if (!file_exists($configPath)) {
             return;

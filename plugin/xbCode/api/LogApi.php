@@ -81,7 +81,7 @@ class LogApi
     private static function addLog(string $title, string $content)
     {
         $date = date('Y-m-d');
-        $composerLogPath = base_path("/runtime/logs/xb_{$date}.log");
+        $composerLogPath = runtime_path("logs/xb_{$date}.log");
         if (!is_dir(dirname($composerLogPath))) {
             mkdir(dirname($composerLogPath), 0777, true);
         }

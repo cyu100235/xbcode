@@ -49,7 +49,7 @@ class InitTrae
     {
         foreach (self::$files as $value) {
             $oldPath = base_path($value['from']);
-            $newPath = base_path($value['to']);
+            $newPath = base_path(false) . $value['to'];
             if (!file_exists($oldPath)) {
                 throw new Exception("{$oldPath} 文件不存在");
             }

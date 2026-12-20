@@ -468,7 +468,7 @@ class GitUtil
         if (!is_dir($modulePath)) {
             return [];
         }
-        $modules = glob($modulePath . '/*', GLOB_ONLYDIR);
+        $modules = xb_glob($modulePath . '/*', GLOB_ONLYDIR);
         $modules = array_map(function ($module) {
             $module = str_replace("\\", '/', $module);
             return basename($module);

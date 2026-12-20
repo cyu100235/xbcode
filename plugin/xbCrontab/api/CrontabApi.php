@@ -240,7 +240,8 @@ class CrontabApi
                 'type' => $value['type'],
                 'cron_expression' => $value['cron_expression'],
                 'cron_desc' => $value['cron_desc'],
-                'command' => $value['command'],
+                // 导出的配置统一保存与环境无关的标准命令，单文件入口在任务执行时再适配
+                'command' => TaskApi::canonicalCommand((string) $value['command']),
             ];
             // 重设索引
             $crontab = array_values($crontab);
@@ -258,8 +259,10 @@ class CrontabApi
             PHP;
             $content = VarExporter::export($crontab);
             $content = "<?php\n{$commit}\nreturn {$content};\n";
-            // 保存文件
-            file_put_contents($path, $content);
+            // 保存文件：单文件部署无插件源码目录，运行时以数据库为准，跳过写回插件源码配置
+            if (!is_phar()) {
+                file_put_contents($path, $content);
+            }
         }
     }
 

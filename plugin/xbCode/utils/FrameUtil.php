@@ -31,7 +31,7 @@ class FrameUtil
      */
     public static function checked()
     {
-        $path = base_path('.env');
+        $path = base_path(false) . '/.env';
         if (!is_file($path)) {
             return false;
         }
@@ -211,7 +211,7 @@ class FrameUtil
      */
     public static function xbServerPort(int $default = 39000)
     {
-        $file = base_path() . '/nginx.conf';
+        $file = base_path(false) . '/nginx.conf';
         // 根目录伪静态文件已存在时，其端口即框架权威端口，直接采用
         if (file_exists($file)) {
             $port = static::xbGetNginxConf($file);
@@ -248,7 +248,8 @@ class FrameUtil
      */
     public static function updateServerPort(int $port)
     {
-        $file = base_path() . '/nginx.conf';
+        $file = base_path(false) . '/nginx.conf';
+        $created = false;
         // 文件不存在时从插件模板创建
         if (!file_exists($file)) {
             $template = base_path() . '/plugin/xbCode/nginx.conf';
@@ -256,15 +257,72 @@ class FrameUtil
                 throw new Exception('nginx配置文件不存在');
             }
             copy($template, $file);
+            $created = true;
         }
         $content = file_get_contents($file);
         if (empty($content)) {
             throw new Exception('nginx配置文件内容为空');
         }
         // 替换端口号
-        $content = preg_replace('/proxy_pass\s+http:\/\/\d+\.\d+\.\d+\.\d+:\d+/', "proxy_pass http://127.0.0.1:{$port}", $content);
+        $newContent = preg_replace('/proxy_pass\s+http:\/\/\d+\.\d+\.\d+\.\d+:\d+/', "proxy_pass http://127.0.0.1:{$port}", $content);
         // 写入文件
-        file_put_contents($file, $content, LOCK_EX);
+        file_put_contents($file, $newContent, LOCK_EX);
+        // 新建或端口变更后立即重载 Nginx，否则运行中的 Nginx 仍按旧端口反代到其它实例
+        if ($created || $newContent !== $content) {
+            static::reloadNginx();
+        }
+    }
+
+    /**
+     * 重载 Nginx 配置（尽力而为，未安装 Nginx 或非 Linux 环境时跳过）
+     * @return bool 是否成功重载
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function reloadNginx(): bool
+    {
+        if (PHP_OS_FAMILY === 'Windows' || !function_exists('exec')) {
+            return false;
+        }
+        $disabled = array_map('trim', explode(',', (string) ini_get('disable_functions')));
+        if (in_array('exec', $disabled, true)) {
+            return false;
+        }
+        $binary = '';
+        foreach (['/www/server/nginx/sbin/nginx', '/usr/sbin/nginx', '/usr/local/nginx/sbin/nginx'] as $candidate) {
+            if (is_file($candidate) && is_executable($candidate)) {
+                $binary = $candidate;
+                break;
+            }
+        }
+        if ($binary === '') {
+            $output = [];
+            $code = 1;
+            @exec('command -v nginx 2>/dev/null', $output, $code);
+            if ($code === 0 && !empty($output[0])) {
+                $candidate = trim((string) $output[0]);
+                if (is_file($candidate) && is_executable($candidate)) {
+                    $binary = $candidate;
+                }
+            }
+        }
+        if ($binary === '') {
+            return false;
+        }
+        $output = [];
+        $code = 1;
+        @exec(escapeshellarg($binary) . ' -t 2>&1', $output, $code);
+        if ($code !== 0) {
+            Log::warning('Nginx 配置检测失败，跳过重载：' . implode(' ', $output));
+            return false;
+        }
+        $output = [];
+        @exec(escapeshellarg($binary) . ' -s reload 2>&1', $output, $code);
+        if ($code !== 0) {
+            Log::warning('Nginx 重载失败：' . implode(' ', $output));
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -289,7 +347,7 @@ class FrameUtil
         // 获取核心插件
         $pluginNames = PluginsApi::make()->getSystemPluginNames();
         // 获取所有插件的xbcode.php配置文件
-        $xbCodeConfig = glob(base_path() . '/plugin/*/config/xbcode.php');
+        $xbCodeConfig = xb_glob(base_path() . '/plugin/*/config/xbcode.php');
         // 占位符
         $temp = [];
         // 中间件
@@ -352,7 +410,7 @@ class FrameUtil
      */
     public static function getRedirectUrl()
     {
-        $files = glob(base_path() . '/plugin/*/config/xbcode.php');
+        $files = xb_glob(base_path() . '/plugin/*/config/xbcode.php');
         $redirect = '';
         foreach ($files as $path) {
             $pluginName = basename(dirname($path, 2));

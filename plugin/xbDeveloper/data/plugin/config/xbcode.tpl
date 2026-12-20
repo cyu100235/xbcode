@@ -30,11 +30,8 @@ return [
     //     'sort' => 1,
     //     'urgent' => true, // 紧急事项会在登录后台后弹窗提醒
     // ]
-    // 也可填闭包或「类::方法」回调，返回条目数组
-    // 'todo' => [
-    //     \plugin\{PLUGIN_NAME}\api\Todo::class,
-    //     'items',
-    // ],
+    // 也可填闭包、「类::方法」或实现 TodoProviderInterface 的类名
+    'todo' => \plugin\{PLUGIN_NAME}\api\Todo::class,
     // 待办免打扰路由：停留这些页面期间暂停待办轮询、弹窗与提示音
     // 'todo_quiet' => [
     //     '{PLUGIN_NAME}/admin/Demo/index',

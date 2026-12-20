@@ -11,6 +11,10 @@ require 'recipe/common.php';
 |   test —— 测试环境
 |   prod —— 生产环境
 |
+| Git 源码部署模板（默认 deploy.php）：服务器拉取仓库并安装依赖。
+| 如需单文件二进制部署（发布前自动构建 build/device-management），请使用 deploy.binary.php 模板，
+| 命令中需加 -f deploy.binary.php 指定（如 php vendor/bin/dep -f deploy.binary.php deploy test）。
+|
 | 常用命令（末尾的 <环境> 换成 test 或 prod）：
 |
 | 0) 先确认配置和连通性
@@ -129,7 +133,11 @@ set('composer_options', '--verbose --prefer-dist --no-progress --no-interaction 
 
 // 远端执行 git 时使用的 Gitee 公钥（注意：这是服务器上的公钥路径）
 set('remote_git_identity_file', '~/.ssh/id_rsa');
-set('remote_git_ssh_command', 'ssh -i {{remote_git_identity_file}} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new');
+// 增加连接与心跳超时，避免链路异常时 SSH 长时间无响应
+set('remote_git_ssh_command', 'ssh -i {{remote_git_identity_file}} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3');
+// 远端 git 拉取总超时与空闲超时（秒），卡住时尽快失败并进入重试
+set('remote_git_timeout', 300);
+set('remote_git_idle_timeout', 60);
 
 // 测试环境（请按实际服务器修改）
 host('test')
@@ -210,19 +218,104 @@ task('deploy:release', function (): ?array {
     if ($previous !== '') {
         set('previous_release', "{{deploy_path}}/releases/$previous");
     }
+    return null;
 });
 
 // 覆盖默认 deploy:update_code，规避当前环境下内置任务异常退出（exit 139）问题
+// Gitee 到服务器的全量传输易中途断流或卡死，改为在服务器维护一个浅镜像裸仓库：
+// 每次只做浅增量 fetch，再从本地镜像克隆出 release，失败时带真实错误输出重试
 task('deploy:update_code', function (): ?array {
-    // 直接克隆到 release_path，确保后续子模块任务可用（需要 .git 目录）
-    run('GIT_SSH_COMMAND="{{remote_git_ssh_command}}" git clone --recursive -b {{branch}} {{repository}} {{release_path}} 2>&1');
-    run("cd {{release_path}} && git rev-parse HEAD > REVISION");
+    $attempts = 3;
+    $branch = get('branch');
+    $repository = get('repository');
+    $deployPath = get('deploy_path');
+    $mirror = $deployPath . '/.dep/repo.git';
+    $releasePath = get('release_path');
+    $sshCommand = parse(get('remote_git_ssh_command'));
+    $fetchOptions = [
+        'env' => [
+            'GIT_SSH_COMMAND' => $sshCommand,
+            'GIT_TERMINAL_PROMPT' => '0',
+        ],
+        'timeout' => intval(get('remote_git_timeout')),
+        'idle_timeout' => intval(get('remote_git_idle_timeout')),
+    ];
+    $lastError = '';
+
+    // 提取真实报错（git 输出在 RunException 的 output / errorOutput 中，getMessage 只有通用提示）
+    $describeError = static function (\Throwable $e): string {
+        $message = $e->getMessage();
+        if ($e instanceof \Deployer\Exception\RunException) {
+            $detail = trim($e->getErrorOutput());
+            if ($detail === '') {
+                $detail = trim($e->getOutput());
+            }
+            if ($detail !== '') {
+                $lines = preg_split('/\r?\n/', $detail);
+                $message .= "\n" . implode("\n", array_slice($lines, -8));
+            }
+        }
+        return $message;
+    };
+
+    for ($i = 1; $i <= $attempts; $i++) {
+        try {
+            // 首次发布初始化本地镜像裸仓库；后续仅增量更新
+            if (!test('[ -f ' . escapeshellarg($mirror) . '/HEAD ]')) {
+                run('rm -rf ' . escapeshellarg($mirror));
+                run('mkdir -p ' . escapeshellarg($deployPath . '/.dep'));
+                run('git init --bare -q ' . escapeshellarg($mirror));
+            }
+
+            // 仓库地址变更时同步更新 mirror 的 origin
+            $originUrl = trim(run('git -C ' . escapeshellarg($mirror) . ' config --get remote.origin.url 2>/dev/null || true'));
+            if ($originUrl !== $repository) {
+                run('git -C ' . escapeshellarg($mirror) . ' remote remove origin 2>/dev/null || true');
+                run('git -C ' . escapeshellarg($mirror) . ' remote add origin ' . escapeshellarg($repository));
+            }
+            run('git -C ' . escapeshellarg($mirror) . ' symbolic-ref HEAD ' . escapeshellarg('refs/heads/' . $branch));
+
+            // 只拉取目标分支最新一次提交；--progress 让空闲超时能及时感知传输卡死
+            run(
+                'git -C ' . escapeshellarg($mirror)
+                . ' fetch --depth 1 --no-tags --force --prune --progress origin '
+                . escapeshellarg('+refs/heads/' . $branch . ':refs/heads/' . $branch)
+                . ' 2>&1',
+                $fetchOptions
+            );
+
+            // 从本地镜像克隆到 release_path，保留 .git 供后续子模块任务使用
+            // 仅拉取目标分支最新提交，子模块交给 deploy:submodule 单独处理
+            run('rm -rf ' . escapeshellarg($releasePath));
+            run('git clone --local --quiet ' . escapeshellarg($mirror) . ' ' . escapeshellarg($releasePath) . ' 2>&1');
+            run('git -C ' . escapeshellarg($releasePath) . ' remote set-url origin ' . escapeshellarg($repository));
+            run('git -C ' . escapeshellarg($releasePath) . ' checkout --force ' . escapeshellarg($branch) . ' 2>&1');
+
+            // 清理镜像中已不可达的旧对象，避免体积持续增长
+            run('git -C ' . escapeshellarg($mirror) . ' gc --auto --prune=now --quiet 2>&1 || true');
+
+            $lastError = '';
+            break;
+        } catch (\Throwable $e) {
+            $lastError = $describeError($e);
+            if ($i < $attempts) {
+                warning("克隆仓库失败（第 {$i}/{$attempts} 次）：{$lastError}，5 秒后重试");
+                run('sleep ' . ($i * 5));
+            }
+        }
+    }
+    if ($lastError !== '') {
+        throw new \RuntimeException("克隆仓库失败（已重试 {$attempts} 次）：{$lastError}");
+    }
+    run('cd ' . escapeshellarg($releasePath) . ' && git rev-parse HEAD > REVISION');
+    return null;
 });
 
 // 初始化并更新 Git 子模块（首次部署及后续更新都可复用）
 task('deploy:submodule', function (): ?array {
     run('cd {{release_path}} && git submodule sync --recursive');
     run('cd {{release_path}} && GIT_SSH_COMMAND="{{remote_git_ssh_command}}" git submodule update --init --recursive');
+    return null;
 });
 
 // 首次部署后可手动执行：dep webman:start <环境>
@@ -231,6 +324,7 @@ task('webman:start', function (): ?array {
     run('cd {{current_path}} && {{bin/php}} webman stop');
     // 再启动 webman
     run('cd {{current_path}} && {{bin/php}} webman start -d');
+    return null;
 });
 
 // 常规发布结束后重启 webman
@@ -239,11 +333,13 @@ task('webman:restart', function (): ?array {
     run('cd {{current_path}} && {{bin/php}} webman stop');
     // 再启动 webman
     run('cd {{current_path}} && {{bin/php}} webman start -d');
+    return null;
 });
 
 // 查看进程状态（排障时很有用）
 task('webman:status', function (): ?array {
     run('cd {{current_path}} && {{bin/php}} webman status');
+    return null;
 });
 
 // 首次部署时用插件内置的 nginx.conf 初始化根目录伪静态（仅首次，后续不覆盖）
@@ -263,6 +359,7 @@ task('nginx:init', function (): ?array {
         return null;
     }
     run("cp -f $src $dst");
+    return null;
 });
 
 // 部署后同步数据库表结构（以插件 install.sql 为准）
@@ -275,6 +372,7 @@ task('db:table-sync', function (): ?array {
         return null;
     }
     run('cd {{current_path}} && {{bin/php}} webman xb-table:sync');
+    return null;
 });
 
 // 部署后重建后台菜单（清空菜单表，按已安装且已启用插件的 config/menu.php 重新导入）
@@ -286,6 +384,7 @@ task('db:menu-recreate', function (): ?array {
         return null;
     }
     run('cd {{current_path}} && {{bin/php}} webman xb-menu:recreate');
+    return null;
 });
 
 // 部署后重建数据字典（扫描各插件枚举类并重新入库）
@@ -297,6 +396,7 @@ task('db:dict-sync', function (): ?array {
         return null;
     }
     run('cd {{current_path}} && {{bin/php}} webman xb-dict:sync');
+    return null;
 });
 
 // 部署后同步插件定时任务（按插件 config/crontab.php 增量补齐与更新）
@@ -308,11 +408,24 @@ task('db:crontab-sync', function (): ?array {
         return null;
     }
     run('cd {{current_path}} && {{bin/php}} webman xb-crontab:sync');
+    return null;
 });
 
 // 执行部署后置业务类
 task('deploy:hook', function (): ?array {
     run('cd {{current_path}} && {{bin/php}} plugin/xbCode/hooks/deploy-hook.php');
+    return null;
+});
+
+// 重载 Nginx，确保站点反代端口与 shared/nginx.conf 一致（未安装或未运行时忽略）
+task('nginx:reload', function (): ?array {
+    $command = 'if command -v nginx >/dev/null 2>&1; then'
+        . ' nginx -t >/dev/null 2>&1 && nginx -s reload;'
+        . ' elif [ -x /www/server/nginx/sbin/nginx ]; then'
+        . ' /www/server/nginx/sbin/nginx -t >/dev/null 2>&1 && /www/server/nginx/sbin/nginx -s reload;'
+        . ' fi';
+    run($command . ' || true');
+    return null;
 });
 
 // 失败自动解锁
@@ -335,3 +448,5 @@ after('deploy:success', 'db:crontab-sync');
 after('deploy:success', 'deploy:hook');
 // 部署成功后重启
 after('deploy:success', 'webman:restart');
+// 部署成功后重载 Nginx，避免运行中的 Nginx 仍反代到旧端口
+after('deploy:success', 'nginx:reload');

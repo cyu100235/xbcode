@@ -26,7 +26,7 @@ class DirUtil
             $dirPath .= '/';
         }
         // 扫描配置文件
-        $dirs = glob($dirPath . "*.php");
+        $dirs = xb_glob($dirPath . "*.php");
         // 排除文件
         $dirs = array_filter($dirs, function ($value) use ($dirPath, $exclude) {
             $path = str_replace($dirPath, '', $value);
@@ -199,7 +199,7 @@ class DirUtil
         $dirPath = self::dirPath($dirName);
         if (is_array($exts))
             $exts = implode("|", $exts);
-        foreach (glob($dirPath . '*') as $v) {
+        foreach (xb_glob($dirPath . '*') as $v) {
             if (filemtime($v) > $startDate && filemtime($v) < $endDate) {
                 if (is_dir($v) || !$exts || preg_match("/\.($exts)/i", $v)) {
                     /*$list [$id] ['type'] = filetype($v);
@@ -242,7 +242,7 @@ class DirUtil
     static public function get_dir_size($dirPath)
     {
         $s = 0;
-        foreach (glob($dirPath . '/*') as $v) {
+        foreach (xb_glob($dirPath . '/*') as $v) {
             $s += is_file($v) ? filesize($v) : self::get_dir_size($v);
         }
         return $s;
@@ -265,7 +265,7 @@ class DirUtil
             $dirName = '.';
         static $id = 0;
         $dirPath = self::dirPath($dirName);
-        foreach (glob($dirPath . "*") as $v) {
+        foreach (xb_glob($dirPath . "*") as $v) {
             if (is_dir($v)) {
                 $id++;
                 $dirs[$id] = array("id" => $id, 'pid' => $pid, "dirname" => basename($v), "dirpath" => $v);
@@ -293,11 +293,13 @@ class DirUtil
             if (!is_dir($path)) {
                 throw new Exception('该目录不存在');
             }
-            $files = glob("{$path}/{,.}*", GLOB_BRACE | GLOB_NOSORT);
-            $files = array_filter($files, function ($file) {
-                return !in_array(basename($file), ['.', '..']);
+            // scandir 可直接列出隐藏文件，避免依赖 GLOB_BRACE（静态编译的 PHP 可能未定义该常量）
+            $entries = @scandir($path) ?: [];
+            $files = array_filter($entries, function ($file) {
+                return !in_array($file, ['.', '..'], true);
             });
-            foreach ($files as $pathName) {
+            foreach ($files as $file) {
+                $pathName = rtrim($path, '/\\') . '/' . $file;
                 if (!in_array(rtrim($pathName, '/'), $ignorePatterns)) {
                     if (is_dir($pathName)) {
                         self::delDir($pathName, $ignorePatterns);
@@ -332,9 +334,12 @@ class DirUtil
     {
         if (!is_readable($dir))
             return null;
-        $files = glob("{$dir}/{,.}*", GLOB_BRACE | GLOB_NOSORT);
-        $files = array_filter($files, function ($file) {
-            return !in_array(basename($file), ['.', '..']);
+        $entries = @scandir($dir);
+        if ($entries === false) {
+            return null;
+        }
+        $files = array_filter($entries, function ($file) {
+            return !in_array($file, ['.', '..'], true);
         });
         return count($files) === 0;
     }

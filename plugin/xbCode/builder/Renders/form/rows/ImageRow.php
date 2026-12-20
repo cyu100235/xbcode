@@ -24,7 +24,7 @@ trait ImageRow
      * @param string $field
      * @param string $title
      * @param mixed $value
-     * @param callable|array $config
+     * @param callable|array $option
      * @return InputImage
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com

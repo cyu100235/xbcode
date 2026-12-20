@@ -51,6 +51,7 @@ class PluginsCreate
      */
     private static $files = [
         'api/Install.php',
+        'api/Todo.php',
         'app/functions.php',
         'app/admin/controller/IndexController.php',
         'app/admin/view/index/workbench.vue',
@@ -221,7 +222,7 @@ class PluginsCreate
         }
         $pluginPath = base_path() . "/plugin/{$data['name']}";
         // 扫描目录
-        $dirs = glob("{$pluginPath}/.*");
+        $dirs = xb_glob("{$pluginPath}/.*");
         $dirs = array_filter($dirs, function ($dir) {
             $file = basename($dir);
             if (!in_array($file, ['.', '..'])) {
@@ -230,7 +231,7 @@ class PluginsCreate
         });
         $dirs = array_values($dirs);
         // 获取插件目录文件
-        $files = glob("{$pluginPath}/*");
+        $files = xb_glob("{$pluginPath}/*");
         $files = array_merge($dirs, $files);
         if (!empty($files)) {
             throw new Exception('该插件仓库已存在');

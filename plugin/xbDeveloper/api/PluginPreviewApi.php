@@ -374,7 +374,7 @@ class PluginPreviewApi
         if (!is_dir($dir)) {
             return [];
         }
-        $files  = glob($dir . '/*.svg') ?: [];
+        $files  = xb_glob($dir . '/*.svg') ?: [];
         $result = [];
         foreach ($files as $path) {
             $result[basename($path)] = $path;
@@ -407,7 +407,7 @@ class PluginPreviewApi
         }
 
         // 顺序循环选取
-        $files = glob($dir . '/*.svg') ?: [];
+        $files = xb_glob($dir . '/*.svg') ?: [];
         if (empty($files)) {
             throw new Exception("{$label}目录下不存在 SVG 文件");
         }

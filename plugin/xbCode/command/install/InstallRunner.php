@@ -352,7 +352,7 @@ class InstallRunner
         $redis = $this->redis;
         // 读取模板文件
         $envTplPath = base_path('/plugin/xbCode/command/install/data/env.tpl');
-        $envPath = base_path('/.env');
+        $envPath = base_path(false) . '/.env';
         if (!file_exists($envTplPath)) {
             throw new Exception('安装配置文件模板不存在');
         }

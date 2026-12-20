@@ -29,6 +29,34 @@ class Install extends BasePlugin
     public function install(string $version, mixed $context = null)
     {
         parent::install($version, $context);
+        // 安装时覆盖 StaticPHP 单文件打包配置为 xbCode 核心插件适配版本
+        $this->installStaticphpConfig();
+    }
+
+    /**
+     * 覆盖 StaticPHP 打包插件配置
+     * @return void
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    private function installStaticphpConfig(): void
+    {
+        // 单文件 phar 已将适配配置打入包内，无需再写外部项目 config 目录
+        if (is_phar()) {
+            return;
+        }
+        $source = base_path('plugin/xbCode/data/config/staticphp.php');
+        $target = base_path(false) . '/config/plugin/tinywan/staticphp/app.php';
+        if (!is_file($source)) {
+            throw new \RuntimeException("StaticPHP 配置模板不存在：{$source}");
+        }
+        $dir = dirname($target);
+        if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
+            throw new \RuntimeException("创建 StaticPHP 配置目录失败：{$dir}");
+        }
+        if (!copy($source, $target)) {
+            throw new \RuntimeException("写入 StaticPHP 配置失败：{$target}");
+        }
     }
 
     /**

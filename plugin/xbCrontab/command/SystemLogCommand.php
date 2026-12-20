@@ -89,7 +89,7 @@ class SystemLogCommand extends Command
         if (!is_dir($logPath)) {
             return;
         }
-        $files = glob($logPath . '/*.log');
+        $files = xb_glob($logPath . '/*.log');
         if (empty($files)) {
             return;
         }

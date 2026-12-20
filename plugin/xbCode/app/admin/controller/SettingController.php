@@ -104,7 +104,7 @@ class SettingController extends BaseController
      */
     private function getTemplates()
     {
-        $files = glob(base_path('plugin/*/config/xbcode.php'));
+        $files = xb_glob(base_path('plugin/*/config/xbcode.php'));
         $data = [];
         foreach ($files as $file) {
             $name = basename(dirname($file, 2));

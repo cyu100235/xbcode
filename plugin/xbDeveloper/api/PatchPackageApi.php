@@ -129,7 +129,7 @@ class PatchPackageApi
      */
     private function cleanupPluginVersionWorkDir(string $name): void
     {
-        $path = base_path("runtime/plugin-version/{$name}");
+        $path = runtime_path("plugin-version/{$name}");
         if (is_dir($path)) {
             DirUtil::delDir($path);
         }
@@ -170,7 +170,7 @@ class PatchPackageApi
         if (!is_dir(dirname($sqlPath))) {
             mkdir(dirname($sqlPath), 0777, true);
         }
-        $files = glob(base_path("plugin/{$name}/update/*.sql"));
+        $files = xb_glob(base_path("plugin/{$name}/update/*.sql"));
         $sql = '';
         foreach ($files as $file) {
             if (basename($file) === 'update.sql') {
@@ -214,7 +214,7 @@ class PatchPackageApi
      */
     private function getVersionCodeDirPath(string $name, string $version)
     {
-        $path = base_path("runtime/plugin-version/{$name}/{$version}");
+        $path = runtime_path("plugin-version/{$name}/{$version}");
         return $path;
     }
 
@@ -228,7 +228,7 @@ class PatchPackageApi
      */
     public function getVersionPatchFile(string $name, string $version)
     {
-        $filePath = base_path("runtime/plugin-version/{$name}-{$version}.zip");
+        $filePath = runtime_path("plugin-version/{$name}-{$version}.zip");
         return $filePath;
     }
 

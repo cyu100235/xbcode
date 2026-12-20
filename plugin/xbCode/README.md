@@ -84,6 +84,56 @@ include /www/wwwroot/demo.xbcode.net/nginx.conf;
 6、访问刚才填写的域名进行安装，示例：demo.xbcode.net
 ```
 
+### 🚀 部署方式
+
+xbCode 提供两套 Deployer 部署模板（`plugin/xbCode/data/`），初始化项目时会分别生成根目录 `deploy.php`（Git 方式）与 `deploy.binary.php`（单文件方式），可按服务器条件选择。
+
+#### 1. Git 源码部署（`deploy.php`，默认模板）
+
+- **适用场景**：服务器可通过 SSH 直接拉取 Git 仓库；具备 PHP 与 Composer 环境；希望发布后自动同步数据库表结构、后台菜单、数据字典、插件定时任务并执行插件 `deploy` 钩子。
+- **特点**：服务器维护仓库浅镜像并检出 release，执行 Composer 安装；`.env`、`nginx.conf`、`runtime`、`public/attachment` 走 shared 软链；支持 `--branch` / `--tag` 指定版本。
+- **常用命令**（项目根目录执行）：
+
+```bash
+# 首次部署
+php vendor/bin/dep deploy:setup test
+php vendor/bin/dep deploy test
+php vendor/bin/dep webman:start test
+
+# 常规发布
+php vendor/bin/dep deploy test
+php vendor/bin/dep deploy prod
+php vendor/bin/dep deploy prod --branch=main --tag=v1.2.3
+
+# 计划预览 / 发布记录 / 回滚
+php vendor/bin/dep deploy prod --plan
+php vendor/bin/dep releases prod
+php vendor/bin/dep rollback prod --revision=12
+```
+
+#### 2. 单文件二进制部署（`deploy.binary.php`）
+
+- **适用场景**：服务器不便开放 Git 拉取、未安装 PHP/Composer 运行环境，或希望每次只发布一个可执行程序、快速回滚；也支持在 Windows/macOS 开发机上跨平台打出 Linux 生产包。
+- **特点**：使用 `tinywan/webman-staticphp` 在本地打包 `build/device-management`（默认 `linux-x86_64` + `bulk` 扩展预设）；每次 `deploy` 前自动执行一次 `build:binary` 构建，再通过 SSH 流式上传到新 release、`chmod 755` 并做 SHA-256 校验。服务端 release 仅包含该二进制及 `.env`、`nginx.conf`、`runtime`、`public/attachment` 共享软链，进程启停使用 `./device-management`。该方式不执行依赖服务器源码的数据库表结构/菜单/字典/定时任务同步与 `deploy-hook`，相关变更需在打包前于带源码环境处理。
+- **常用命令**（项目根目录执行；本模板需用 `-f deploy.binary.php` 指定）：
+
+```bash
+# 手动单独构建（发布时已自动构建；Windows 下也可 cd plugin/xbCode && npm run package）
+php -d memory_limit=512M webman staticphp:package
+
+# 首次部署 / 常规发布
+php vendor/bin/dep -f deploy.binary.php deploy:setup test
+php vendor/bin/dep -f deploy.binary.php deploy test
+php vendor/bin/dep -f deploy.binary.php deploy prod
+
+# 计划预览 / 发布记录 / 回滚 / 进程运维
+php vendor/bin/dep -f deploy.binary.php deploy prod --plan
+php vendor/bin/dep -f deploy.binary.php releases prod
+php vendor/bin/dep -f deploy.binary.php rollback prod --revision=12
+php vendor/bin/dep -f deploy.binary.php webman:status prod
+php vendor/bin/dep -f deploy.binary.php webman:restart prod
+```
+
 ### 官方导航
 
 [积木云官网](http://xbcode.net/) |

@@ -295,3 +295,36 @@ if (!function_exists('is_valid_url')) {
         return true;
     }
 }
+if (!function_exists('xb_glob')) {
+    /**
+     * 兼容 phar 与普通文件系统的 glob（PHP 原生 glob 不支持 phar:// 流）
+     * @param string $pattern 匹配表达式
+     * @param int $flags 原生 glob 标记（支持 GLOB_ONLYDIR）
+     * @return array
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    function xb_glob(string $pattern, int $flags = 0): array
+    {
+        return \plugin\xbCode\utils\GlobUtil::match($pattern, $flags);
+    }
+}
+if (!function_exists('xb_public_path')) {
+    /**
+     * 获取可写/可读的 public 目录路径
+     * 单文件 phar 模式下 public_path() 指向 phar 内部只读路径，
+     * 上传、读取附件与导入文件必须落到可执行程序所在目录的 public 下。
+     * @param string $path 相对 public 的子路径
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    function xb_public_path(string $path = ''): string
+    {
+        $base = is_phar() ? base_path(false) . '/public' : public_path();
+        if ($path === '') {
+            return $base;
+        }
+        return $base . '/' . ltrim(str_replace('\\', '/', $path), '/');
+    }
+}

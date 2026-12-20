@@ -25,8 +25,16 @@ class EnvironmentUtil
     private static function getDirData()
     {
         $data = include __DIR__ . '/config/dir.php';
+        $basePath = base_path(false);
         foreach ($data as $key => $value) {
-            $dirPath = base_path() . $value['dir'];
+            // 单文件 phar 模式没有外部 config 目录，也无需写入源码配置
+            if (is_phar() && $value['dir'] === '/config') {
+                $data[$key]['status_text'] = '单文件模式无需';
+                $data[$key]['status'] = true;
+                $data[$key]['value'] = '验证通过';
+                continue;
+            }
+            $dirPath = $basePath . $value['dir'];
             $data[$key]['status_text']  = '读写权限';
             $data[$key]['status'] = false;
             // 是否可写
@@ -124,8 +132,8 @@ class EnvironmentUtil
                     $data[$key]['status_text'] = "最低：{$value['value']}MB";
                     // MB换算成字节
                     $value['value'] = $value['value'] * 1024 * 1024;
-                    // 获取项目路径
-                    $projectPath = base_path();
+                    // 获取项目路径（单文件 phar 下取可执行文件所在目录）
+                    $projectPath = base_path(false);
                     $diskFreeSpace = disk_free_space($projectPath);
                     $diskSize = get_size($diskFreeSpace);
                     $data[$key]['status'] = $diskFreeSpace >= $value['value'] ? true : false;

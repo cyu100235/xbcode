@@ -52,8 +52,8 @@ class PluginsInstallApi extends PluginsBaseApi
      */
     protected function preChecked()
     {
-        // 检查是否已安装Composer
-        if (!Composer::getComposerPath()) {
+        // 单文件模式依赖已打入二进制，无需本机 Composer
+        if (!is_phar() && !Composer::getComposerPath()) {
             throw new Exception('请先安装Composer');
         }
         // 检查插件字段
@@ -62,13 +62,20 @@ class PluginsInstallApi extends PluginsBaseApi
         Packages::plugins($this->name);
         // 插件路径
         $pluginPath = base_path() . "/plugin/{$this->name}";
-        // 检查可读权限
-        if (!is_readable($pluginPath)) {
-            throw new Exception("插件目录不可读，请检查权限：{$pluginPath}");
-        }
-        // 检查可写权限
-        if (!is_writable($pluginPath)) {
-            throw new Exception("插件目录不可写，请检查权限：{$pluginPath}");
+        if (is_phar()) {
+            // 单文件模式插件源码已打进 phar，只需确认插件存在，不可要求目录可写
+            if (!file_exists($pluginPath . '/plugins.json')) {
+                throw new Exception("插件不存在或未打包进当前二进制：{$pluginPath}");
+            }
+        } else {
+            // 检查可读权限
+            if (!is_readable($pluginPath)) {
+                throw new Exception("插件目录不可读，请检查权限：{$pluginPath}");
+            }
+            // 检查可写权限
+            if (!is_writable($pluginPath)) {
+                throw new Exception("插件目录不可写，请检查权限：{$pluginPath}");
+            }
         }
         // 获取插件信息
         $plugin = PluginsApi::make()->get($this->name);

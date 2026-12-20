@@ -5,8 +5,8 @@
             <div class="item" @click="hanldHome()">
                 <XbIcons class="icon" icon="Monitor" size="20" color="#555" />
             </div>
-            <!-- 待办事项：数据由各插件在 config/xbcode.php 的 todo 配置中提供；无任何待办页面权限时不展示 -->
-            <el-popover v-if="todoVisible" placement="bottom-end" :width="300" trigger="hover" :show-after="150" :enterable="true"
+            <!-- 待办事项：图标始终展示；数据由各插件在 config/xbcode.php 的 todo 配置中提供，无数据时面板展示空提示 -->
+            <el-popover placement="bottom-end" :width="300" trigger="hover" :show-after="150" :enterable="true"
                 popper-class="xb-todo-popper" @after-enter="getTodo(false)">
                 <template #reference>
                     <div class="item">
@@ -97,6 +97,8 @@
 const URGENT_AUDIO = '/app/xbCode/static/audio/urgent.mp3'
 // 待办数量轮询间隔（毫秒）
 const TODO_POLL_INTERVAL = 10000
+// 请求失败退避的最大轮询间隔（毫秒）
+const TODO_POLL_MAX_INTERVAL = 60000
 
 export default {
     data() {
@@ -123,6 +125,8 @@ export default {
             audioPending: false,
             // 轮询定时器
             pollTimer: null,
+            // 连续请求失败次数，用于计算退避间隔
+            pollFailures: 0,
             // 是否显示待办提醒弹窗
             reminderVisible: false,
             // 弹窗来源：urgent 紧急待办检查 / notice 数量新增
@@ -213,6 +217,8 @@ export default {
     },
     mounted() {
         this.localCount = this.readLocalCount()
+        // 页面隐藏时暂停轮询，恢复可见后立即刷新一次
+        document.addEventListener('visibilitychange', this.handleVisibilityChange)
         // 当前已停留在免打扰页面时（含刷新后仍在）直接进入静默，不请求也不轮询
         this.applyQuiet(this.isQuietRoute(this.$route && this.$route.fullPath))
         if (this.quiet) {
@@ -230,6 +236,7 @@ export default {
     },
     beforeUnmount() {
         this.stopPoll()
+        document.removeEventListener('visibilitychange', this.handleVisibilityChange)
         this.unbindGesturePlay()
         this.stopUrgentAudio()
         this.audio = null
@@ -291,31 +298,88 @@ export default {
             this.stopUrgentAudio()
             this.reminderVisible = false
         },
-        // 开始轮询（静默期间不轮询，恢复后由 applyQuiet 重新拉起）
-        startPoll() {
-            if (this.pollTimer || this.quiet) {
+        // 页面当前是否处于隐藏（后台标签页 / 最小化）
+        isPageHidden() {
+            return typeof document !== 'undefined' && document.hidden
+        },
+        // 当前是否满足轮询条件：有待办可见权限、非免打扰路由、页面可见
+        canPoll() {
+            return this.todoVisible && !this.quiet && !this.isPageHidden()
+        },
+        // 页面显隐切换：隐藏时暂停轮询，恢复可见时立即刷新并重启轮询
+        handleVisibilityChange() {
+            if (this.isPageHidden()) {
+                this.stopPoll()
                 return
             }
-            // 每 10 秒查询服务端待办数量，与本地记录比对
-            this.pollTimer = setInterval(() => this.getTodo(), TODO_POLL_INTERVAL)
+            if (!this.canPoll()) {
+                return
+            }
+            if (this.loading) {
+                this.startPoll()
+                return
+            }
+            // 恢复可见后立即请求一次，由请求结果决定下一次轮询时间（失败时自动退避）
+            this.getTodo(true, true)
+        },
+        // 开始轮询（静默 / 页面隐藏期间不轮询，恢复后重新拉起）
+        startPoll() {
+            if (!this.canPoll() || this.pollTimer) {
+                return
+            }
+            this.scheduleNextPoll()
         },
         // 停止轮询
         stopPoll() {
             if (!this.pollTimer) {
                 return
             }
-            clearInterval(this.pollTimer)
+            clearTimeout(this.pollTimer)
             this.pollTimer = null
+        },
+        // 安排下一次轮询：串行等待本次请求完成，失败时按指数退避延长间隔
+        scheduleNextPoll() {
+            this.stopPoll()
+            if (!this.canPoll()) {
+                return
+            }
+            this.pollTimer = setTimeout(() => this.pollTodo(), this.pollDelay())
+        },
+        // 计算下一次轮询间隔：连续失败时按 2 倍递增，最高 60 秒
+        pollDelay() {
+            const failures = Math.max(0, Number(this.pollFailures) || 0)
+            if (failures <= 0) {
+                return TODO_POLL_INTERVAL
+            }
+            return Math.min(TODO_POLL_INTERVAL * Math.pow(2, Math.min(failures, 3)), TODO_POLL_MAX_INTERVAL)
+        },
+        // 轮询触发：上一次请求未完成时顺延，避免请求堆积
+        pollTodo() {
+            this.pollTimer = null
+            if (!this.canPoll()) {
+                return
+            }
+            if (this.loading) {
+                this.scheduleNextPoll()
+                return
+            }
+            this.getTodo(true, true)
         },
         // 获取待办事项
         // notify: 是否比对数量并在服务端变多时弹窗提醒；展开待办面板时只刷新列表并记为已读
-        getTodo(notify = true) {
-            // 免打扰静默期间不请求待办（含悬停刷新与轮询）
+        // fromPoll: 是否由轮询触发，完成后按需安排下一次轮询
+        getTodo(notify = true, fromPoll = false) {
+            // 免打扰静默期间不请求待办（含悬停刷新、轮询与页面恢复）
             if (this.loading || this.quiet) {
+                if (fromPoll) {
+                    this.scheduleNextPoll()
+                }
                 return
             }
             this.loading = true
             this.$xbcode.useGet('app/xbCode/admin/Index/todo').then((res) => {
+                // 请求成功重置退避计数
+                this.pollFailures = 0
                 const data = (res && res.data) || {}
                 // 旧版接口未返回 enabled，按可见处理
                 this.applyEnabled(data.enabled !== false)
@@ -336,6 +400,8 @@ export default {
                 this.todoCount = count
                 this.checkUrgent(list)
             }).catch(() => {
+                // 记录连续失败次数，下一轮按退避间隔重试
+                this.pollFailures = Math.min((Number(this.pollFailures) || 0) + 1, 10)
                 // 请求失败保留本地已加载的待办，避免数量被清零后误触发提醒
                 if (this.localCount < 0) {
                     this.todoList = []
@@ -343,6 +409,9 @@ export default {
                 }
             }).finally(() => {
                 this.loading = false
+                if (fromPoll && this.canPoll()) {
+                    this.scheduleNextPoll()
+                }
             })
         },
         // 与本地记录的数量比对：服务端更多时弹窗提醒，并把服务端数量记为本地记录

@@ -84,7 +84,7 @@ class Deploy
      */
     protected function getPlugins(): array
     {
-        $dirs = glob(base_path() . '/plugin/*', GLOB_ONLYDIR) ?: [];
+        $dirs = xb_glob(base_path() . '/plugin/*', GLOB_ONLYDIR) ?: [];
         return array_map('basename', $dirs);
     }
 }

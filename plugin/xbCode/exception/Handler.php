@@ -79,8 +79,9 @@ class Handler extends ExceptionHandler
             // 判断是否为AJAX或JSON请求，非JSON请求，渲染HTML视图
             return $isJson ? $this->renderJson($e) : $this->renderView($e);
         }
-        // 业务异常处理
-        if ($e instanceof Exception && $isJson) {
+        // JSON 请求下的其它异常统一返回 JSON：包含 Exception 与 PHP Error 等 Throwable，
+        // 避免出现 Undefined constant 之类的 Error 落入 HTML 错误页导致前端无法解析报错
+        if ($isJson) {
             // 返回JSON数据格式
             return $this->renderJson($e);
         }

@@ -11,6 +11,7 @@
 namespace plugin\xbCode\builder\Renders\crud\column;
 
 use plugin\xbCode\builder\Components\Tpl;
+use plugin\xbCode\builder\Components\Mapping;
 use plugin\xbCode\builder\Components\Action\UrlAction;
 use plugin\xbCode\builder\Components\Action\LinkAction;
 use plugin\xbCode\builder\Components\Action\AjaxAction;
@@ -32,7 +33,7 @@ trait InlineColumn
      * @param string $name 列键名
      * @param string $label 列标题
      * @param array $items 单元格内容，按顺序横向排列，每项为数组：
-     * - `type` 内容类型：`link` 单页跳转、`dialog` 弹窗、`ajax` 请求、`url` 新页跳转、`tpl` 模板、`component` 组件实例
+     * - `type` 内容类型：`link` 单页跳转、`dialog` 弹窗、`ajax` 请求、`url` 新页跳转、`tpl` 模板、`mapping` 映射标签、`component` 组件实例
      * - `field` 取值字段名（amis 变量名），`text` 未设置时展示该字段值
      * - `text` 展示文本，支持 amis 表达式，默认 `${field}`
      * - `prefix` / `suffix` 展示文本前后缀
@@ -41,11 +42,16 @@ trait InlineColumn
      * - `back` 单页跳转时是否追加返回地址，默认 false
      * - `title` 弹窗标题
      * - `size` 弹窗尺寸，默认 md
+     * - `cancel_actions` 弹窗时是否隐藏底部操作按钮，默认 false
      * - `confirm` 请求前确认文案，设置后点击需二次确认
      * - `blank` 新页跳转是否新开标签页
      * - `class` 文本类名，默认按类型取（跳转/请求为 text-primary，弹窗为 text-info）
      * - `style` 文本样式，数组或 CSS 字符串
+     * - `visibleOn` 可见条件表达式
+     * - `disabledOn` 禁用条件表达式
+     * - `disabledTip` 禁用提示文本
      * - `tpl` 类型为 `tpl` / `component` 时的内容
+     * - `map` 类型为 `mapping` 时的映射表（键 => 展示内容，支持 HTML）
      * - `component` 直接指定渲染器实例
      * @param callable|array $option 列配置
      * @param array $wrapper 单元格容器配置
@@ -95,6 +101,15 @@ trait InlineColumn
         if ($type === 'tpl') {
             return Tpl::make()->tpl((string) ($item['tpl'] ?? ''));
         }
+        // 映射标签：按字段值渲染对应 HTML 标签，可与操作入口并排展示
+        if ($type === 'mapping') {
+            $field = trim((string) ($item['field'] ?? ''));
+            $mapping = Mapping::make()->map((array) ($item['map'] ?? []));
+            if ($field !== '') {
+                $mapping->name($field)->value('${' . $field . '}');
+            }
+            return $mapping;
+        }
         $body = [$this->inlineTextTpl($item, $type)];
         switch ($type) {
             case 'dialog':
@@ -109,8 +124,12 @@ trait InlineColumn
                 $action->dialogModel('GET:' . (string) ($item['url'] ?? ''), $label, $dialogOption);
                 // 覆盖 dialogModel 内的主按钮样式，保持与列表内其它入口一致的链接样式
                 $action->level('link')->actionType('dialog');
+                // 只读查看弹窗可隐藏底部确认 / 取消操作按钮
+                if (!empty($item['cancel_actions'])) {
+                    $action->cancelActions();
+                }
                 $action->body($body);
-                return $action;
+                return $this->applyInlineActionOption($action, $item);
             case 'ajax':
                 $action = new AjaxAction();
                 $action->level('link');
@@ -120,7 +139,7 @@ trait InlineColumn
                     $action->confirmText((string) $item['confirm']);
                 }
                 $action->body($body);
-                return $action;
+                return $this->applyInlineActionOption($action, $item);
             case 'url':
                 $action = new UrlAction();
                 $action->level('link');
@@ -129,7 +148,7 @@ trait InlineColumn
                     $action->blank(true);
                 }
                 $action->body($body);
-                return $action;
+                return $this->applyInlineActionOption($action, $item);
             case 'link':
             default:
                 $action = new LinkAction($this->getUrl());
@@ -140,8 +159,30 @@ trait InlineColumn
                 if (!empty($item['back'])) {
                     $action->isBack();
                 }
-                return $action;
+                return $this->applyInlineActionOption($action, $item);
         }
+    }
+
+    /**
+     * 应用内联操作的通用显隐 / 禁用配置
+     * @param mixed $action 操作组件
+     * @param array $item 内容配置
+     * @return mixed
+     * @copyright 贵州云铺网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected function applyInlineActionOption(mixed $action, array $item): mixed
+    {
+        if (!empty($item['visibleOn'])) {
+            $action->visibleOn((string) $item['visibleOn']);
+        }
+        if (!empty($item['disabledOn'])) {
+            $action->disabledOn((string) $item['disabledOn']);
+        }
+        if (!empty($item['disabledTip'])) {
+            $action->disabledTip((string) $item['disabledTip']);
+        }
+        return $action;
     }
 
     /**

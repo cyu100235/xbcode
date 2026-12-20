@@ -47,7 +47,7 @@ class XbCodeBootstrap implements Bootstrap
         if (!file_exists($pluginNginx)) {
             return;
         }
-        $rootNginx = base_path() . '/nginx.conf';
+        $rootNginx = base_path(false) . '/nginx.conf';
         if (file_exists($rootNginx)) {
             return;
         }

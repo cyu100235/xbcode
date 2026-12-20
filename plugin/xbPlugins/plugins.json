@@ -1,0 +1,9 @@
+{
+    "title": "插件市场",
+    "desc": "积木云官方云端插件市场",
+    "version" : "1.1.0",
+    "author":"积木云",
+    "home_url" : "",
+    "composer": {},
+    "plugins": {}
+}

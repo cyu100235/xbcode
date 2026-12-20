@@ -1,0 +1,60 @@
+<?php
+
+return [
+    [
+        'title' => '插件管理',
+        'path' => 'Plugins',
+        'method' => 'GET',
+        'type' => '10',
+        'icon' => 'AppstoreOutlined',
+        'params' => '',
+        'is_show' => 20,
+        'state' => '20',
+        'sort' => 20,
+        'pid' => '',
+        'children' => [
+            [
+                'title' => '插件市场',
+                'path' => 'admin/Plugins/index',
+                'method' => 'GET',
+                'type' => '20',
+                'icon' => '',
+                'params' => '',
+                'is_show' => 20,
+                'sort' => 40,
+                'children' => [
+                    [
+                        'title' => '购买插件',
+                        'path' => 'admin/Plugins/buy',
+                        'method' => 'GET',
+                        'type' => '30',
+                        'icon' => '',
+                        'params' => '',
+                        'is_show' => 10,
+                        'children' => [],
+                    ],
+                    [
+                        'title' => '安装插件',
+                        'path' => 'admin/Plugins/install',
+                        'method' => 'GET',
+                        'type' => '30',
+                        'icon' => '',
+                        'params' => '',
+                        'is_show' => 10,
+                        'children' => [],
+                    ],
+                    [
+                        'title' => '更新插件',
+                        'path' => 'admin/Plugins/update',
+                        'method' => 'GET',
+                        'type' => '30',
+                        'icon' => '',
+                        'params' => '',
+                        'is_show' => 10,
+                        'children' => [],
+                    ],
+                ],
+            ],
+        ],
+    ],
+];

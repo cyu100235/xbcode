@@ -162,7 +162,7 @@ class IndexController extends BaseController
      */
     private function getConfig(string $name, mixed $default = null)
     {
-        $files = glob(base_path('/plugin/*/config/xbcode.php'));
+        $files = xb_glob(base_path('/plugin/*/config/xbcode.php'));
         $data = [];
         foreach ($files as $path) {
             // 获取插件标识

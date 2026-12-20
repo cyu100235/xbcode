@@ -14,7 +14,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * 复制deploy文件
+ * 复制deploy文件（Git 源码部署模板 deploy.php 与单文件部署模板 deploy.binary.php）
  * @copyright 贵州积木云网络科技有限公司
  * @author 楚羽幽 958416459@qq.com
  */
@@ -34,6 +34,12 @@ class InitDeploy
             base_path('plugin/xbCode/data/deploy.php'),
             base_path('deploy.php'),
             '替换deploy发布脚本文件完成...',
+            $output
+        );
+        self::replaceFile(
+            base_path('plugin/xbCode/data/deploy.binary.php'),
+            base_path('deploy.binary.php'),
+            '复制单文件部署脚本文件完成...',
             $output
         );
     }

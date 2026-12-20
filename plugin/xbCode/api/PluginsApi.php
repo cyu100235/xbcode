@@ -77,7 +77,7 @@ class PluginsApi
     public function getLocalPlugins()
     {
         $dir = base_path() . '/plugin/*/plugins.json';
-        $files = glob($dir);
+        $files = xb_glob($dir);
         $data = [];
         foreach ($files as $item) {
             // 获取插件标识
@@ -139,6 +139,7 @@ class PluginsApi
     /**
      * 获取插件列表缓存
      * @param bool $force
+     * @return array
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */

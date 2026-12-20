@@ -56,6 +56,13 @@ class Composer
      */
     public static function install(string $name = '')
     {
+        // 单文件模式已把全部 Composer 依赖打入 phar，跳过在线安装
+        if (is_phar()) {
+            LogApi::output('单文件模式已内置 Composer 依赖，跳过在线安装', 'info', [
+                'is_debug' => true
+            ]);
+            return;
+        }
         // 获取composer依赖
         $data = static::getComposerPackages($name);
         foreach ($data as $class => $package) {
@@ -99,7 +106,7 @@ class Composer
         $data = [];
         if (empty($name)) {
             // 获取全部插件composer
-            $plugins = glob(base_path() . '/plugin/*/plugins.json');
+            $plugins = xb_glob(base_path() . '/plugin/*/plugins.json');
             $data = [];
             foreach ($plugins as $path) {
                 $plugin = file_get_contents($path);

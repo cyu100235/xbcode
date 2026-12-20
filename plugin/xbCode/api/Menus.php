@@ -379,7 +379,7 @@ class Menus
         // 清除菜单字典缓存
         Cache::delete('menu_title_dict');
         // 获取所有插件菜单文件
-        $files = glob(base_path() . '/plugin/*/config/menu.php') ?: [];
+        $files = xb_glob(base_path() . '/plugin/*/config/menu.php') ?: [];
         foreach ($files as $file) {
             // 解析菜单归属插件
             $plugin = basename(dirname($file, 2));

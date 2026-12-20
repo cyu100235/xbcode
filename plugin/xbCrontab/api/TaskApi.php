@@ -11,6 +11,12 @@ use Exception;
 class TaskApi
 {
     /**
+     * 单文件二进制入口文件名
+     * @var string
+     */
+    const BINARY_NAME = 'device-management';
+
+    /**
      * 创建任务执行类实例
      * @return TaskApi
      * @copyright 贵州积木云网络科技有限公司
@@ -20,6 +26,53 @@ class TaskApi
     {
         $class = new static;
         return $class;
+    }
+
+    /**
+     * 将 Shell 任务命令还原为与环境无关的标准写法
+     *
+     * 任务配置与数据库统一保存 `php webman ...`，不写入单文件部署专用路径；
+     * 历史数据或单文件环境下录入的 `./device-management ...` 在导出时还原为标准写法，
+     * 由执行阶段按当前运行环境再适配入口。
+     * @param string $command 任务命令
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function canonicalCommand(string $command): string
+    {
+        // 只还原命令开头的单文件入口，后面的插件命令与参数保持原样
+        return preg_replace_callback(
+            '/^(\s*)\.\/' . preg_quote(self::BINARY_NAME, '/') . '(?=\s|$)/',
+            static fn(array $matches): string => $matches[1] . 'php webman',
+            $command,
+            1
+        ) ?? $command;
+    }
+
+    /**
+     * 适配单文件二进制的 Shell 任务命令
+     *
+     * 单文件二进制部署下没有 webman 入口脚本，将命令开头的 php webman
+     * 统一适配为当前可执行文件 ./device-management；源码环境、非 Shell 类型任务保持原样。
+     * @param string $command 任务命令
+     * @param string $type 任务类型
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function normalizeCommand(string $command, string $type = '10'): string
+    {
+        if ((string) $type !== '10' || (!is_phar() && !is_file(base_path(false) . '/' . self::BINARY_NAME))) {
+            return $command;
+        }
+        // 只替换命令开头的入口，后面的插件命令与参数保持原样
+        return preg_replace_callback(
+            '/^(\s*)php\s+webman(?=\s|$)/',
+            static fn(array $matches): string => $matches[1] . './' . self::BINARY_NAME,
+            $command,
+            1
+        ) ?? $command;
     }
 
     /**
@@ -47,8 +100,10 @@ class TaskApi
     public function shell(string $command)
     {
         // 设置工作目录
-        $workDir = base_path();
+        $workDir = base_path(false);
         chdir($workDir);
+        // 历史命令与手工录入命令可能仍是 php webman 或 ./device-management，执行前统一按当前环境适配入口
+        $command = self::normalizeCommand(self::canonicalCommand($command));
         // 执行shell命令并且输出结果
         $output = shell_exec($command);
         if ($output === false) {

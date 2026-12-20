@@ -248,7 +248,7 @@ class DevelopmentApi
      */
     public function linkOptions()
     {
-        $files = glob(base_path() . '/plugin/*/plugins.json') ?: [];
+        $files = xb_glob(base_path() . '/plugin/*/plugins.json') ?: [];
         $data = [];
         foreach ($files as $file) {
             $name = basename(dirname($file));

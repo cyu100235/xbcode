@@ -147,7 +147,7 @@ class TableStructure
         if ($plugin !== '') {
             $plugins = [$plugin];
         } else {
-            foreach (glob($pluginDir . '/*', GLOB_ONLYDIR) ?: [] as $dir) {
+            foreach (xb_glob($pluginDir . '/*', GLOB_ONLYDIR) ?: [] as $dir) {
                 $plugins[] = basename($dir);
             }
         }
