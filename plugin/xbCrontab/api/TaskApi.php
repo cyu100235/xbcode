@@ -14,7 +14,41 @@ class TaskApi
      * 单文件二进制入口文件名
      * @var string
      */
-    const BINARY_NAME = 'device-management';
+    const BINARY_NAME = 'xbcode';
+
+    /**
+     * 历史单文件二进制入口文件名
+     *
+     * 二进制改名后，数据库中的历史任务命令或后台手工录入的命令可能仍使用旧入口名，
+     * 统一纳入入口识别范围，避免改名后命令找不到文件。
+     * @var array<int,string>
+     */
+    const LEGACY_BINARY_NAMES = ['device-management'];
+
+    /**
+     * 获取需要识别的全部单文件入口名
+     * @return array<int,string>
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected static function entryNames(): array
+    {
+        return array_merge([self::BINARY_NAME], self::LEGACY_BINARY_NAMES);
+    }
+
+    /**
+     * 生成匹配单文件入口名的正则片段
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected static function entryPattern(): string
+    {
+        return implode('|', array_map(
+            static fn(string $name): string => preg_quote($name, '/'),
+            self::entryNames()
+        ));
+    }
 
     /**
      * 创建任务执行类实例
@@ -32,7 +66,7 @@ class TaskApi
      * 将 Shell 任务命令还原为与环境无关的标准写法
      *
      * 任务配置与数据库统一保存 `php webman ...`，不写入单文件部署专用路径；
-     * 历史数据或单文件环境下录入的 `./device-management ...` 在导出时还原为标准写法，
+     * 历史数据或单文件环境下录入的 `./xbcode ...` / `./device-management ...` 在导出时还原为标准写法，
      * 由执行阶段按当前运行环境再适配入口。
      * @param string $command 任务命令
      * @return string
@@ -41,9 +75,9 @@ class TaskApi
      */
     public static function canonicalCommand(string $command): string
     {
-        // 只还原命令开头的单文件入口，后面的插件命令与参数保持原样
+        // 只还原命令开头的单文件入口（兼容历史入口名），后面的插件命令与参数保持原样
         return preg_replace_callback(
-            '/^(\s*)\.\/' . preg_quote(self::BINARY_NAME, '/') . '(?=\s|$)/',
+            '/^(\s*)\.\/(?:' . self::entryPattern() . ')(?=\s|$)/',
             static fn(array $matches): string => $matches[1] . 'php webman',
             $command,
             1
@@ -54,7 +88,7 @@ class TaskApi
      * 适配单文件二进制的 Shell 任务命令
      *
      * 单文件二进制部署下没有 webman 入口脚本，将命令开头的 php webman
-     * 统一适配为当前可执行文件 ./device-management；源码环境、非 Shell 类型任务保持原样。
+     * 以及历史单文件入口统一适配为当前可执行文件 ./xbcode；源码环境、非 Shell 类型任务保持原样。
      * @param string $command 任务命令
      * @param string $type 任务类型
      * @return string
@@ -66,9 +100,9 @@ class TaskApi
         if ((string) $type !== '10' || (!is_phar() && !is_file(base_path(false) . '/' . self::BINARY_NAME))) {
             return $command;
         }
-        // 只替换命令开头的入口，后面的插件命令与参数保持原样
+        // 只替换命令开头的入口（含改名前的历史入口），后面的插件命令与参数保持原样
         return preg_replace_callback(
-            '/^(\s*)php\s+webman(?=\s|$)/',
+            '/^(\s*)(?:php\s+webman|\.\/(?:' . self::entryPattern() . '))(?=\s|$)/',
             static fn(array $matches): string => $matches[1] . './' . self::BINARY_NAME,
             $command,
             1
@@ -102,14 +136,18 @@ class TaskApi
         // 设置工作目录
         $workDir = base_path(false);
         chdir($workDir);
-        // 历史命令与手工录入命令可能仍是 php webman 或 ./device-management，执行前统一按当前环境适配入口
+        // 历史命令与手工录入命令可能仍是 php webman、./xbcode 或 ./device-management，执行前统一按当前环境适配入口
         $command = self::normalizeCommand(self::canonicalCommand($command));
-        // 执行shell命令并且输出结果
-        $output = shell_exec($command);
-        if ($output === false) {
-            throw new Exception("执行shell命令 {$command} 失败");
+        // 合并标准错误输出并校验退出码：命令不存在、PHP 致命错误等不再被静默当成执行成功
+        $output = [];
+        $exitCode = 0;
+        exec($command . ' 2>&1', $output, $exitCode);
+        $text = trim(implode(PHP_EOL, $output));
+        if ($exitCode !== 0) {
+            $detail = $text !== '' ? '：' . mb_substr($text, 0, 1000) : '';
+            throw new Exception("执行shell命令 {$command} 失败（退出码 {$exitCode}）{$detail}");
         }
-        return trim((string) $output);
+        return $text;
     }
 
     /**

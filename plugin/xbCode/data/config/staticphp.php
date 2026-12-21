@@ -87,12 +87,14 @@ return [
         // 输出目录（相对项目根目录或绝对路径）
         'output_dir' => 'build',
         // 最终单文件可执行程序名称（Windows 自动补 .exe）
-        'output_name' => 'device-management',
-        // webman.phar 文件路径（相对项目根目录或绝对路径）
-        'phar_path' => 'build/webman.phar',
+        'output_name' => 'xbcode',
+        // 构建输出的 PHAR 文件路径（相对项目根目录或绝对路径）
+        'phar_path' => 'build/xbcode.phar',
         // 合并进单文件二进制的 php.ini 定制项
         'custom_ini' => [
             'memory_limit=512M',
+            'upload_max_filesize=10M',
+            'post_max_size=30M',
         ],
         // 可选：指定已有的 micro.sfx 绝对路径；留空则自动查找 work_dir/buildroot/bin/micro.sfx
         'micro_sfx' => '',

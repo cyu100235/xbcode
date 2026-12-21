@@ -12,10 +12,11 @@
     "deploy:all": "php ../../vendor/bin/dep -f ../../deploy.php deploy test && php ../../vendor/bin/dep -f ../../deploy.php deploy prod --skip-build",
     "restart:test": "php ../../vendor/bin/dep -f ../../deploy.php webman:restart test",
     "restart:prod": "php ../../vendor/bin/dep -f ../../deploy.php webman:restart prod",
-    "package": "php -r \"@unlink('../../build/device-management'); @unlink('../../build/device-management.exe');\" && php -d memory_limit=512M ../../webman staticphp:package",
-    "package:linux-x86_64": "php -r \"@unlink('../../build/device-management'); @unlink('../../build/device-management.exe');\" && php -d memory_limit=512M ../../webman staticphp:package --target=linux-x86_64 --prebuilt=bulk",
-    "package:linux-aarch64": "php -r \"@unlink('../../build/device-management'); @unlink('../../build/device-management.exe');\" && php -d memory_limit=512M ../../webman staticphp:package --target=linux-aarch64 --prebuilt=bulk",
-    "package:windows-x64": "php -r \"@unlink('../../build/device-management.exe');\" && php -d memory_limit=512M ../../webman staticphp:package --target=windows-x64 --prebuilt=spc-max",
-    "package:doctor": "php ../../webman staticphp:doctor"
+    "build:default": "php -d memory_limit=512M -r \"@unlink('../../build/xbcode'); @unlink('../../build/xbcode.exe'); putenv('SPC_PROXY'); putenv('HTTPS_PROXY'); putenv('https_proxy'); putenv('HTTP_PROXY'); putenv('http_proxy'); require '../../webman';\" -- staticphp:package",
+    "build:linux-x86_64": "php -d memory_limit=512M -r \"@unlink('../../build/xbcode'); @unlink('../../build/xbcode.exe'); putenv('SPC_PROXY'); putenv('HTTPS_PROXY'); putenv('https_proxy'); putenv('HTTP_PROXY'); putenv('http_proxy'); require '../../webman';\" -- staticphp:package --target=linux-x86_64 --prebuilt=bulk",
+    "build:linux-aarch64": "php -d memory_limit=512M -r \"@unlink('../../build/xbcode'); @unlink('../../build/xbcode.exe'); putenv('SPC_PROXY'); putenv('HTTPS_PROXY'); putenv('https_proxy'); putenv('HTTP_PROXY'); putenv('http_proxy'); require '../../webman';\" -- staticphp:package --target=linux-aarch64 --prebuilt=bulk",
+    "build:windows-x64": "php -d memory_limit=512M -r \"@unlink('../../build/xbcode.exe'); putenv('SPC_PROXY'); putenv('HTTPS_PROXY'); putenv('https_proxy'); putenv('HTTP_PROXY'); putenv('http_proxy'); require '../../webman';\" -- staticphp:package --target=windows-x64 --prebuilt=spc-max",
+    "build:doctor": "php -r \"putenv('SPC_PROXY'); putenv('HTTPS_PROXY'); putenv('https_proxy'); putenv('HTTP_PROXY'); putenv('http_proxy'); require '../../webman';\" -- staticphp:doctor",
+    "build:all": "npm run build:linux-x86_64 && npm run build:linux-aarch64 && npm run build:windows-x64 && npm run build:doctor"
   }
 }

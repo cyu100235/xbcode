@@ -12,7 +12,7 @@ require 'recipe/common.php';
 |   prod —— 生产环境
 |
 | Git 源码部署模板（默认 deploy.php）：服务器拉取仓库并安装依赖。
-| 如需单文件二进制部署（发布前自动构建 build/device-management），请使用 deploy.binary.php 模板，
+| 如需单文件二进制部署（发布前自动构建 build/xbcode），请使用 deploy.binary.php 模板，
 | 命令中需加 -f deploy.binary.php 指定（如 php vendor/bin/dep -f deploy.binary.php deploy test）。
 |
 | 常用命令（末尾的 <环境> 换成 test 或 prod）：

@@ -48,7 +48,22 @@ class PluginsUninstallApi extends PluginsBaseApi
      */
     protected function uninstall()
     {
-        $this->script();
+        // 开启卸载进度记录，供控制台和后台卸载界面实时输出
+        $progressKey = 'uninstall';
+        try {
+            $token = (string) request()->post('progress_key', '');
+            if ($token !== '') {
+                $progressKey = $token;
+            }
+        } catch (\Throwable $e) {
+            // 非请求上下文（命令行卸载）使用默认标识
+        }
+        LogApi::progressStart($this->name, $progressKey);
+        try {
+            $this->script();
+        } finally {
+            LogApi::progressStop();
+        }
         // 触发事件
         Event::dispatch('xbCode.Plugins.Uninstall.uninstall', [
             'name' => $this->name,

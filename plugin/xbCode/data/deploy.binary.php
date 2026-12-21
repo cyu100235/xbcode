@@ -12,7 +12,7 @@ require 'recipe/common.php';
 |   prod —— 生产环境
 |
 | 单文件二进制部署模板（本文件需通过 -f deploy.binary.php 指定）；默认 deploy.php 为 Git 源码部署模板。
-| 服务端只部署单文件二进制 build/device-management（.env、nginx.conf、runtime、
+| 服务端只部署单文件二进制 build/xbcode（.env、nginx.conf、runtime、
 | public/attachment 走 shared 软链）；每次执行 deploy 前会自动在本地构建一次最新二进制。
 | 源码需由 tinywan/webman-staticphp 打包（staticphp:package），不依赖 Git 仓库与分支。
 |
@@ -60,7 +60,7 @@ require 'recipe/common.php';
 |    php vendor/bin/dep -f deploy.binary.php webman:restart <环境>
 |
 | 11) 远程执行临时命令（排障）
-|    php vendor/bin/dep -f deploy.binary.php run <环境> 'ls -lh {{current_path}}/device-management'
+|    php vendor/bin/dep -f deploy.binary.php run <环境> 'ls -lh {{current_path}}/xbcode'
 |
 | 12) 控制并行度/记录日志（多主机时更常用）
 |    php vendor/bin/dep -f deploy.binary.php deploy <环境> --limit=1
@@ -114,10 +114,10 @@ set('writable_mode', 'chmod');
 set('writable_chmod_mode', '775');
 
 // 单文件二进制部署：本地构建产物（发布前由 build:binary 自动生成）
-set('binary_file', 'build/device-management');
+set('binary_file', 'build/xbcode');
 
 // 部署到服务端 release 目录中的二进制文件名
-set('binary_name', 'device-management');
+set('binary_name', 'xbcode');
 
 // 发布前本地构建目标（按服务器平台可覆盖）
 set('binary_target', 'linux-x86_64');
@@ -202,6 +202,232 @@ task('deploy:release', function (): ?array {
     return null;
 });
 
+// 上传进度条显示阈值：小于该大小的文件不显示进度（避免初始化 nginx.conf 等小文件刷屏）
+const XB_UPLOAD_PROGRESS_MIN_BYTES = 1048576;
+
+// 将字节数格式化为易读的大小文本
+function xb_format_bytes(int $bytes): string
+{
+    if ($bytes >= 1073741824) {
+        return number_format($bytes / 1073741824, 2) . ' GB';
+    }
+    if ($bytes >= 1048576) {
+        return number_format($bytes / 1048576, 1) . ' MB';
+    }
+    if ($bytes >= 1024) {
+        return number_format($bytes / 1024, 1) . ' KB';
+    }
+    return $bytes . ' B';
+}
+
+// 生成一行上传进度文本（纯 ASCII 进度条，避免 Windows 控制台编码问题）
+function xb_upload_progress_line(int $uploaded, int $total, float $startedAt, bool $finished = false): string
+{
+    $ratio = $total > 0 ? min(1.0, max(0.0, $uploaded / $total)) : 1.0;
+    $barWidth = 24;
+    $filled = (int) round($ratio * $barWidth);
+    $elapsed = max(0.001, microtime(true) - $startedAt);
+    $line = sprintf(
+        '%s [%s%s] %3d%% %s / %s (%s/s)',
+        $finished ? '上传完成' : '上传中',
+        str_repeat('#', $filled),
+        str_repeat('-', $barWidth - $filled),
+        (int) floor($ratio * 100),
+        xb_format_bytes($uploaded),
+        xb_format_bytes($total),
+        xb_format_bytes((int) round($uploaded / $elapsed))
+    );
+    if ($finished) {
+        $line .= sprintf('，用时 %.1f 秒', $elapsed);
+    }
+    return $line;
+}
+
+// 将输出文本中的 Windows 反斜杠统一替换为正斜杠（仅用于展示，不影响实际文件操作）
+function xb_forward_slashes(string $text): string
+{
+    return str_replace('\\', '/', $text);
+}
+
+// 向子进程 stdin 写入一段数据：类 Unix 用 select 等待可写，Windows 直接阻塞写
+// 返回实际写入字节数；false 表示管道已断开
+function xb_upload_write_chunk($pipe, string $data, bool $isWindows, string $localFile, string $remoteFile)
+{
+    if ($isWindows) {
+        return @fwrite($pipe, $data);
+    }
+
+    $read = [];
+    $write = [$pipe];
+    $except = null;
+    $ready = @stream_select($read, $write, $except, 0, 200000);
+    if ($ready === false) {
+        throw new \RuntimeException("上传文件失败：{$localFile} -> {$remoteFile}，无法监听上传管道");
+    }
+    if ($write === []) {
+        return 0;
+    }
+
+    return @fwrite($pipe, $data);
+}
+
+// 把本地文件流式写入指定命令的标准输入（如 ssh ... cat > 远端文件），上传大文件时按进度打印进度条
+function xb_upload_stream(array $command, string $localFile, string $remoteFile, bool $showProgress): void
+{
+    $displayLocal = xb_forward_slashes($localFile);
+    $input = fopen($localFile, 'rb');
+    if ($input === false) {
+        throw new \RuntimeException("无法读取本地文件：{$displayLocal}");
+    }
+
+    $total = (int) @filesize($localFile);
+    $timeout = 1800;
+    $startedAt = microtime(true);
+    $showProgress = $showProgress && $total >= XB_UPLOAD_PROGRESS_MIN_BYTES;
+
+    // Windows 下子进程输出走管道时非阻塞读取不可靠，统一用临时文件承接 stdout / stderr
+    $outFile = tempnam(sys_get_temp_dir(), 'xb_upload_out_');
+    $errFile = tempnam(sys_get_temp_dir(), 'xb_upload_err_');
+    if ($outFile === false || $errFile === false) {
+        fclose($input);
+        throw new \RuntimeException("无法创建上传临时文件");
+    }
+
+    $descriptors = [
+        0 => ['pipe', 'r'],
+        1 => ['file', $outFile, 'w'],
+        2 => ['file', $errFile, 'w'],
+    ];
+    $process = @proc_open($command, $descriptors, $pipes);
+    if (!is_resource($process)) {
+        fclose($input);
+        @unlink($outFile);
+        @unlink($errFile);
+        throw new \RuntimeException("无法启动上传进程：{$displayLocal} -> {$remoteFile}");
+    }
+
+    $isWindows = DIRECTORY_SEPARATOR === '\\';
+    if (!$isWindows) {
+        // Windows 管道不支持可靠的 select 写等待，仅在类 Unix 上启用非阻塞写
+        stream_set_blocking($pipes[0], false);
+    }
+
+    $uploaded = 0;
+    $lastDrawAt = 0.0;
+    $lastDrawRatio = 0.0;
+    $stdout = '';
+    $stderr = '';
+    $pending = '';
+    $writeFailed = false;
+    $exitCode = null;
+
+    try {
+        while (true) {
+            if ($pending === '') {
+                if (feof($input)) {
+                    // 本地文件读取完毕，关闭 stdin 通知远端结束接收
+                    fclose($pipes[0]);
+                    $pipes[0] = null;
+                    break;
+                }
+                $chunk = fread($input, 65536);
+                if ($chunk === false) {
+                    throw new \RuntimeException("读取本地文件失败：{$displayLocal}");
+                }
+                if ($chunk === '') {
+                    usleep(1000);
+                    continue;
+                }
+                $pending = $chunk;
+            }
+
+            if (microtime(true) - $startedAt > $timeout) {
+                proc_terminate($process);
+                throw new \RuntimeException("上传文件超时（{$timeout} 秒）：{$displayLocal} -> {$remoteFile}");
+            }
+
+            $written = xb_upload_write_chunk($pipes[0], $pending, $isWindows, $displayLocal, $remoteFile);
+            if ($written === false) {
+                // ssh 提前退出（认证失败、远端磁盘写满等），关闭 stdin 后收集错误输出
+                $writeFailed = true;
+                fclose($pipes[0]);
+                $pipes[0] = null;
+                break;
+            }
+            if ($written === 0) {
+                // 管道暂时写不进去：若进程已退出按提前结束处理，否则稍后重试
+                $status = proc_get_status($process);
+                if (!$status['running']) {
+                    $exitCode = (int) $status['exitcode'];
+                    $writeFailed = true;
+                    fclose($pipes[0]);
+                    $pipes[0] = null;
+                    break;
+                }
+                usleep(1000);
+                continue;
+            }
+
+            $pending = (string) substr($pending, $written);
+            $uploaded += $written;
+
+            if ($showProgress) {
+                $now = microtime(true);
+                $ratio = $total > 0 ? min(1.0, $uploaded / $total) : 1.0;
+                if ($now - $lastDrawAt >= 0.2 && ($ratio - $lastDrawRatio >= 0.1 || $now - $lastDrawAt >= 2.0)) {
+                    writeln(xb_upload_progress_line($uploaded, $total, $startedAt));
+                    $lastDrawAt = $now;
+                    $lastDrawRatio = $ratio;
+                }
+            }
+        }
+
+        // 等待远端执行完成
+        while ($exitCode === null) {
+            $status = proc_get_status($process);
+            if (!$status['running']) {
+                $exitCode = (int) $status['exitcode'];
+                break;
+            }
+            if (microtime(true) - $startedAt > $timeout) {
+                proc_terminate($process);
+                throw new \RuntimeException("上传文件超时（{$timeout} 秒）：{$displayLocal} -> {$remoteFile}");
+            }
+            usleep(20000);
+        }
+    } finally {
+        if (is_resource($input)) {
+            fclose($input);
+        }
+        foreach ($pipes as $pipe) {
+            if (is_resource($pipe)) {
+                fclose($pipe);
+            }
+        }
+        $closedCode = proc_close($process);
+        if ($exitCode === null) {
+            $exitCode = $closedCode;
+        }
+        $stdout = (string) @file_get_contents($outFile);
+        $stderr = (string) @file_get_contents($errFile);
+        @unlink($outFile);
+        @unlink($errFile);
+    }
+
+    if ($exitCode !== 0) {
+        $error = trim($stderr !== '' ? $stderr : $stdout);
+        throw new \RuntimeException("上传文件失败：{$displayLocal} -> {$remoteFile}，{$error}");
+    }
+    if ($writeFailed) {
+        $error = trim($stderr !== '' ? $stderr : $stdout);
+        throw new \RuntimeException("上传文件失败：{$displayLocal} -> {$remoteFile}，远端提前结束接收" . ($error !== '' ? "，{$error}" : ''));
+    }
+
+    if ($showProgress) {
+        writeln(xb_upload_progress_line($total, $total, $startedAt, true));
+    }
+}
+
 // 通过本机 ssh 将本地文件流式写入服务器指定路径（不依赖本机 rsync/scp）
 function xb_upload_file(string $localFile, string $remoteFile): void
 {
@@ -212,36 +438,20 @@ function xb_upload_file(string $localFile, string $remoteFile): void
         [$host->connectionString(), 'cat > ' . escapeshellarg($remoteFile)]
     );
 
-    $input = fopen($localFile, 'rb');
-    if ($input === false) {
-        throw new \RuntimeException("无法读取本地文件：{$localFile}");
-    }
-
-    $process = new \Symfony\Component\Process\Process($command);
-    $process->setTimeout(1800);
-    $process->setInput($input);
-    try {
-        $process->run();
-    } finally {
-        fclose($input);
-    }
-
-    if (!$process->isSuccessful()) {
-        $error = trim($process->getErrorOutput() ?: $process->getOutput());
-        throw new \RuntimeException("上传文件失败：{$localFile} -> {$remoteFile}，{$error}");
-    }
+    xb_upload_stream($command, $localFile, $remoteFile, true);
 }
 
-// 解析本地二进制文件的绝对路径
+// 解析本地二进制文件的绝对路径（统一用正斜杠，避免 Windows 下路径混用反斜杠）
 function xb_local_binary_file(): string
 {
     $binaryFile = (string) get('binary_file');
     $isAbsolute = $binaryFile !== ''
         && ($binaryFile[0] === '/' || $binaryFile[0] === '\\' || preg_match('/^[A-Za-z]:[\\\\\/]/', $binaryFile));
-    return $isAbsolute ? $binaryFile : __DIR__ . DIRECTORY_SEPARATOR . ltrim($binaryFile, '/\\');
+    $path = $isAbsolute ? $binaryFile : __DIR__ . '/' . ltrim($binaryFile, '/\\');
+    return str_replace('\\', '/', $path);
 }
 
-// 发布前在本地执行一次构建，确保上传的 build/device-management 是最新代码生成的
+// 发布前在本地执行一次构建，确保上传的 build/xbcode 是最新代码生成的
 task('build:binary', function (): ?array {
     $projectRoot = __DIR__;
     $binaryFile = xb_local_binary_file();
@@ -262,7 +472,7 @@ task('build:binary', function (): ?array {
         '--prebuilt=' . get('binary_prebuilt'),
     ];
 
-    info('开始本地构建单文件二进制：' . implode(' ', $command));
+    info('开始本地构建单文件二进制：' . xb_forward_slashes(implode(' ', $command)));
     $process = new \Symfony\Component\Process\Process($command, $projectRoot, [
         // 清空代理变量，避免 Windows 下 staticphp 主动为 HTTPS 下载指定代理导致 TLS 握手失败
         'http_proxy' => '',
@@ -273,11 +483,12 @@ task('build:binary', function (): ?array {
     ]);
     $process->setTimeout(1800);
     $process->run(static function (string $type, string $buffer): void {
-        output()->write($buffer);
+        // 子进程（staticphp 等）输出的 Windows 路径统一转成正斜杠展示
+        output()->write(xb_forward_slashes($buffer));
     });
 
     if (!$process->isSuccessful()) {
-        $error = trim($process->getErrorOutput() ?: $process->getOutput());
+        $error = xb_forward_slashes(trim($process->getErrorOutput() ?: $process->getOutput()));
         throw new \RuntimeException("单文件二进制构建失败：{$error}");
     }
     if (!is_file($binaryFile)) {
@@ -341,6 +552,51 @@ task('webman:status', function (): ?array {
     return null;
 });
 
+// 部署后同步数据库表结构（以各插件 install.sql 为准）
+task('db:table-sync', function (): ?array {
+    $env = '{{current_path}}/.env';
+    // 首次部署时 shared/.env 可能仅被 touch 为空文件，此时数据库配置为空，直接同步会连接失败
+    if (!test("[ -f $env ]") || !test("[ -s $env ]")) {
+        warning('跳过表结构同步，需要执行程序安装后配置数据库连接');
+        return null;
+    }
+    run('cd {{current_path}} && ./{{binary_name}} xb-table:sync');
+    return null;
+});
+
+// 部署后重建后台菜单（清空菜单表，按已安装且已启用插件的 config/menu.php 重新导入）
+task('db:menu-recreate', function (): ?array {
+    $env = '{{current_path}}/.env';
+    if (!test("[ -f $env ]") || !test("[ -s $env ]")) {
+        warning('跳过菜单重建，需要执行程序安装后配置数据库连接');
+        return null;
+    }
+    run('cd {{current_path}} && ./{{binary_name}} xb-menu:recreate');
+    return null;
+});
+
+// 部署后重建数据字典（扫描各插件枚举类并重新入库）
+task('db:dict-sync', function (): ?array {
+    $env = '{{current_path}}/.env';
+    if (!test("[ -f $env ]") || !test("[ -s $env ]")) {
+        warning('跳过字典重建，需要执行程序安装后配置数据库连接');
+        return null;
+    }
+    run('cd {{current_path}} && ./{{binary_name}} xb-dict:sync');
+    return null;
+});
+
+// 部署后同步插件定时任务（按插件 config/crontab.php 增量补齐与更新）
+task('db:crontab-sync', function (): ?array {
+    $env = '{{current_path}}/.env';
+    if (!test("[ -f $env ]") || !test("[ -s $env ]")) {
+        warning('跳过定时任务同步，需要执行程序安装后配置数据库连接');
+        return null;
+    }
+    run('cd {{current_path}} && ./{{binary_name}} xb-crontab:sync');
+    return null;
+});
+
 // 首次部署时用插件内置的 nginx.conf 初始化共享伪静态配置（仅首次，后续不覆盖）
 // 说明：nginx.conf 属于 shared_files，会被软链到 shared/nginx.conf 并共享给各版本，
 // 根目录的 nginx.conf 即指向该文件。首次写入后不再覆盖，
@@ -351,7 +607,7 @@ task('nginx:init', function (): ?array {
     if (test('[ -s ' . escapeshellarg($dst) . ' ]')) {
         return null;
     }
-    $src = __DIR__ . '/plugin/xbCode/nginx.conf';
+    $src = xb_forward_slashes(__DIR__ . '/plugin/xbCode/nginx.conf');
     if (!is_file($src)) {
         warning("未找到 {$src}，跳过 nginx.conf 初始化");
         return null;
@@ -371,14 +627,108 @@ task('nginx:reload', function (): ?array {
     return null;
 });
 
+// 解析 Composer 依赖声明（支持 package 或 package:constraint）
+function xb_deploy_parse_package_spec(string $spec): array
+{
+    $spec = trim($spec);
+    $pos = strpos($spec, ':');
+    if ($pos === false) {
+        return [$spec, ''];
+    }
+    return [trim(substr($spec, 0, $pos)), trim(substr($spec, $pos + 1))];
+}
+
+// 读取项目已安装的 Composer 包信息
+function xb_deploy_installed_packages(): array
+{
+    static $packages = null;
+    if ($packages !== null) {
+        return $packages;
+    }
+    $packages = [];
+    $path = __DIR__ . '/vendor/composer/installed.json';
+    if (!is_file($path)) {
+        return $packages;
+    }
+    $data = json_decode((string) file_get_contents($path), true);
+    $list = $data['packages'] ?? (is_array($data) ? $data : []);
+    foreach ($list as $item) {
+        $name = strtolower((string) ($item['name'] ?? ''));
+        if ($name !== '' && !isset($packages[$name])) {
+            $packages[$name] = $item;
+        }
+    }
+    return $packages;
+}
+
+// 单文件部署前检查所有插件声明的 Composer 依赖是否已安装
+// 仅用于单文件二进制部署模板，Git 源码部署模板不注册此任务
+task('composer:check', function (): ?array {
+    $installed = xb_deploy_installed_packages();
+    $pluginFiles = glob(__DIR__ . '/plugin/*/plugins.json') ?: [];
+    sort($pluginFiles);
+    $checked = 0;
+    $errors = [];
+    foreach ($pluginFiles as $path) {
+        $plugin = basename(dirname($path));
+        $content = @file_get_contents($path);
+        if (empty($content)) {
+            continue;
+        }
+        $data = json_decode($content, true);
+        if (!is_array($data) || empty($data['composer']) || !is_array($data['composer'])) {
+            continue;
+        }
+        foreach ($data['composer'] as $class => $spec) {
+            $checked++;
+            $spec = trim((string) $spec);
+            [$packageName] = xb_deploy_parse_package_spec($spec);
+            if ($packageName === '') {
+                $errors[] = "插件 {$plugin}: Composer 依赖声明为空";
+                continue;
+            }
+            $info = $installed[strtolower($packageName)] ?? null;
+            if ($info === null) {
+                $errors[] = "插件 {$plugin}: 未安装 Composer 包 {$packageName}";
+                continue;
+            }
+            // 有安装路径时再确认 vendor 目录实际存在，避免 installed.json 过期
+            $installPath = (string) ($info['install-path'] ?? '');
+            if ($installPath !== '') {
+                $dir = __DIR__ . '/vendor/composer/' . $installPath;
+                if (!is_dir($dir)) {
+                    $errors[] = "插件 {$plugin}: Composer 包 {$packageName} 安装目录不存在";
+                }
+            }
+        }
+    }
+    if (!empty($errors)) {
+        throw new \RuntimeException(
+            "插件 Composer 依赖检查未通过（" . count($errors) . " 项）：\n- " . implode("\n- ", $errors)
+        );
+    }
+    info("所有插件 Composer 依赖检查通过，共检查 {$checked} 项");
+    return null;
+});
+
 // 每次发布前先在本地构建最新单文件二进制
 before('deploy', 'build:binary');
+// 单文件打包前检查所有插件 Composer 依赖（后注册的 before 钩子先执行）
+before('deploy', 'composer:check');
 
 // 失败自动解锁
 after('deploy:failed', 'deploy:unlock');
 
 // 部署成功后初始化 nginx.conf 配置
 after('deploy:success', 'nginx:init');
+// 部署成功后同步表结构
+after('deploy:success', 'db:table-sync');
+// 部署成功后重建后台菜单
+after('deploy:success', 'db:menu-recreate');
+// 部署成功后重建数据字典
+after('deploy:success', 'db:dict-sync');
+// 部署成功后同步定时任务
+after('deploy:success', 'db:crontab-sync');
 // 部署成功后重启
 after('deploy:success', 'webman:restart');
 // 部署成功后重载 Nginx，避免运行中的 Nginx 仍反代到旧端口

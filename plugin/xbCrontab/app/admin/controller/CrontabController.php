@@ -511,7 +511,7 @@ class CrontabController extends XbController
             <div style="display:flex;flex-direction:column;gap:5px;">
                 <b style="color:#000;">根据任务类型编写执行命令</b>
                 <div>
-                    Shell命令示例：php webman 插件命令:动作（单文件二进制部署会自动适配为 ./device-management 插件命令:动作）
+                    Shell命令示例：php webman 插件命令:动作（单文件二进制部署会自动适配为 ./xbcode 插件命令:动作）
                 </div>
                 <div>
                     <p>URL请求示例：http://localhost/app/插件标识/控制器/方法</p>

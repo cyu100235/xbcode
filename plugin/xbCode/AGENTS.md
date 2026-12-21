@@ -19,6 +19,7 @@
 - 依赖方向单向：业务插件可 `use plugin\xbCode\...`，核心插件不得出现业务插件的标识、命名空间、路由、表名、配置分组或业务语义（含注释与示例，示例统一用 `{插件标识}` 占位）。
 - 扩展走声明式：业务插件在自身 `config/xbcode.php` 声明 `toolbar` / `workbench` / `components` / `todo` / `todo_quiet` / `redirect` / `home` / `icons`，核心只做通用汇总。
 - 注入走监听注册：跨插件行为由使用方在自己的 `bootstrap/` 或 `config/middleware.php` 注册；中间件可用框架原生 `plugin.<插件>.<模块>` 键为其他插件挂载（如用户插件用 `'plugin.xbUpload.api'` 为储存插件挂载用户端鉴权）。
+- 跨插件调用走 `BaseBridge`：插件之间互相调用功能、业务代码或类时，必须先在自身插件内继承 [BaseBridge](file:///d:/coder/device-management/plugin/xbCode/base/BaseBridge.php)，声明目标插件标识（`pluginName()`）与目标类名（`targetClass()`，用 `::class`）并自行实现功能桥接类，由基类统一判断目标插件是否已安装 / 已启用 / 目标类是否存在；**不允许**直接调用目标插件类（含 `new`、静态调用、`use` 后直接访问等），目标插件可能未安装时在子类 `targetClass()` 的 PHPDoc 中加 `@disregard`。
 - 可选能力插件（字典 `xbDict`、SaaS `xbSaas` 等）允许保留 `class_exists` / `installed()` 形式的集成守卫，但不得承载业务逻辑。
 - 发现侵入时把逻辑搬回业务插件，不要在核心保留 `class_exists` 之类的业务兜底逻辑。
 - 注释 / 示例 / 脚手架模板同样算侵入：业务插件名、业务路由、业务字段名一律换成 `{插件标识}`、`xbDemo`、`${uniq}` 等占位。
@@ -29,6 +30,7 @@
 修改插件代码时，**禁止**修改 `plugin/xbCode`、`plugin/xbCrontab`、`plugin/xbDeveloper`、`plugin/xbUpload` 这四个核心插件的代码：
 
 - 每个插件应在自身目录内实现自己的功能，**禁止跨插件实现功能**——不得把自身业务代码写进核心插件，也不得通过修改其他插件的代码来实现本插件的功能。
+- **优先复用核心插件能力**：实现功能前先检索核心插件是否已有可复用的接口、枚举及相关代码（如工具类、通用方法、现有枚举等），有则直接复用，不要重复实现；只有核心插件没有可复用的代码时，才在自身插件目录内实现。
 - 对核心的扩展一律通过上一节的声明式扩展点与注册机制完成；现有扩展点无法满足时，优先在本插件内实现（`config/`、`bootstrap/`、中间件、插槽等），确需改动核心时先与用户确认。
 
 ## 接口开发规范（缓存、性能、安全；硬约束）

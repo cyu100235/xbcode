@@ -135,14 +135,8 @@ abstract class BasePlugin
      */
     public function installBefore(string $version)
     {
-        try {
-            // 检测依赖是否安装
-            Packages::composer($this->name);
-        } catch (\Throwable $th) {
-            if ($th->getCode() === 4) {
-                Composer::install($this->name);
-            }
-        }
+        // 检测依赖是否安装及版本是否一致，未安装或版本不一致时自动安装
+        Composer::install($this->name);
         try {
             // 检查插件是否安装
             Packages::plugins($this->name);
@@ -276,6 +270,8 @@ abstract class BasePlugin
             $this->uninstallMenus();
             // 删除数据库
             $this->uninstallSql();
+            // 卸载不再被其他插件使用的 Composer 依赖
+            Composer::uninstall($this->name);
         } catch (\Throwable $th) {
             Log::error("卸载插件数据出错：{$th->getMessage()}");
             throw $th;

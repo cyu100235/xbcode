@@ -188,6 +188,9 @@ class AppEntry implements JsonSerializable
         // 登录配置独立成选项卡保存，合并后前端仍按根级字段读取（如 captcha_state）
         $loginConfig = ConfigApi::make('system')->get('login', []);
         $systemConfig = array_merge($systemConfig, is_array($loginConfig) ? $loginConfig : []);
+        // 侧边栏广告卡片独立成选项卡保存，作为嵌套字段下发（用户中心布局侧边栏左下角）
+        $sidebarAdConfig = ConfigApi::make('system')->get('sidebar_ad', []);
+        $systemConfig['sidebar_ad'] = is_array($sidebarAdConfig) ? $sidebarAdConfig : [];
         $config = array_merge($systemConfig, $config);
         $this->system = $config;
         return $this;

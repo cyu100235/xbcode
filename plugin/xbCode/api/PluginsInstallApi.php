@@ -97,7 +97,22 @@ class PluginsInstallApi extends PluginsBaseApi
      */
     protected function install()
     {
-        $this->script();
+        // 开启安装进度记录，供控制台和后台安装界面实时输出
+        $progressKey = 'install';
+        try {
+            $token = (string) request()->post('progress_key', '');
+            if ($token !== '') {
+                $progressKey = $token;
+            }
+        } catch (\Throwable $e) {
+            // 非请求上下文（命令行安装）使用默认标识
+        }
+        LogApi::progressStart($this->name, $progressKey);
+        try {
+            $this->script();
+        } finally {
+            LogApi::progressStop();
+        }
         // 触发事件
         Event::dispatch('xbCode.Plugins.Install.install', [
             'name' => $this->name,

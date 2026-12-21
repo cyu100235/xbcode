@@ -11,6 +11,7 @@ namespace plugin\xbCode\app\admin\controller;
 
 use Webman\Event\Event;
 use plugin\xbCode\api\Url;
+use plugin\xbCode\api\LogApi;
 use plugin\xbCode\utils\DirUtil;
 use plugin\xbCode\api\ConfigApi;
 use plugin\xbCode\api\PluginsApi;
@@ -82,6 +83,14 @@ class PluginsController extends BaseController
     {
         $step = request()->post('step', '');
         $class = new PluginsInstallApi;
+        // 轮询安装进度（复用 install 权限，不单独暴露接口）
+        if ($step === 'progress') {
+            $name = (string) request()->post('name', '');
+            $progressKey = (string) request()->post('progress_key', '');
+            return $this->successRes([
+                'logs' => LogApi::progressGet($name, $progressKey !== '' ? $progressKey : 'install'),
+            ]);
+        }
         if ($step) {
             $name = request()->post('name', '');
             $version = request()->post('version', '');
@@ -107,6 +116,14 @@ class PluginsController extends BaseController
     {
         $step = request()->post('step', '');
         $class = new PluginsUninstallApi;
+        // 轮询卸载进度（复用 uninstall 权限，不单独暴露接口）
+        if ($step === 'progress') {
+            $name = (string) request()->post('name', '');
+            $progressKey = (string) request()->post('progress_key', '');
+            return $this->successRes([
+                'logs' => LogApi::progressGet($name, $progressKey !== '' ? $progressKey : 'uninstall'),
+            ]);
+        }
         if ($step) {
             $name = request()->post('name', '');
             $version = request()->post('version', '');

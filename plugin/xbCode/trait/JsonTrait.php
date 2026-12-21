@@ -66,7 +66,7 @@ trait JsonTrait
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    protected static function success(mixed $msg = '', array $data = [])
+    protected static function success(mixed $msg = '操作成功', array $data = [])
     {
         $option['eventName'] = 'EVENT:NOTIFY';
         $option['state'] = true;
@@ -85,7 +85,7 @@ trait JsonTrait
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    protected static function successRes(mixed $data = [], string $msg = 'success', array $option = [])
+    protected static function successRes(mixed $data = [], string $msg = '', array $option = [])
     {
         return static::json($msg, 0, $data, $option);
     }
