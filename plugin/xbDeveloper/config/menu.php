@@ -172,6 +172,48 @@ return [
                         'children' => []
                     ]
                 ]
+            ],
+            [
+                'title' => '构建管理',
+                'path' => 'BuildManager',
+                'type' => '10',
+                'icon' => '',
+                'params' => '',
+                'is_show' => '20',
+                'is_system' => '20',
+                'sort' => 100,
+                'children' => [
+                    [
+                        'title' => '构建历史',
+                        'path' => 'admin/BuildPackage/index',
+                        'type' => '20',
+                        'icon' => '',
+                        'params' => '',
+                        'is_show' => '10',
+                        'is_system' => '20',
+                        'children' => []
+                    ],
+                    [
+                        'title' => '构建打包',
+                        'path' => 'admin/BuildPackage/build',
+                        'type' => '30',
+                        'icon' => '',
+                        'params' => '',
+                        'is_show' => '10',
+                        'is_system' => '20',
+                        'children' => []
+                    ],
+                    [
+                        'title' => '删除构建历史',
+                        'path' => 'admin/BuildPackage/del',
+                        'type' => '30',
+                        'icon' => '',
+                        'params' => '',
+                        'is_show' => '10',
+                        'is_system' => '20',
+                        'children' => []
+                    ],
+                ]
             ]
         ]
     ]

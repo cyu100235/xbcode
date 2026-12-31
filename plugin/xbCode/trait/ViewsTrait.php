@@ -40,7 +40,9 @@ trait ViewsTrait
         if (empty($content)) {
             throw new Exception("后台视图文件内容为空：{$viewPath}");
         }
-        return response($content)->withHeader('Content-Type', 'text/html; charset=utf-8');
+        return response($content)
+            ->withHeader('Content-Type', 'text/html; charset=utf-8')
+            ->withHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     }
 
     /**

@@ -12,6 +12,7 @@ namespace plugin\xbCode\api;
 use Exception;
 use support\think\Db;
 use support\think\Cache;
+use plugin\xbCode\event\AdminRuleEvent;
 use plugin\xbCode\app\model\Plugins;
 use plugin\xbCode\app\model\AdminRule;
 
@@ -269,15 +270,65 @@ class Menus
                 continue;
             }
             if ($model && empty($value['children'])) {
+                $adminId = (int) (request()?->uid ?? 0);
+                $before = $model->toArray();
+                // 修改前事件
+                AdminRuleEvent::dispatch(AdminRuleEvent::BEFORE_EDIT, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $model['id'],
+                    'before' => $before,
+                    'data' => $value,
+                ]);
                 $model->save($value);
+                // 修改后事件
+                AdminRuleEvent::dispatch(AdminRuleEvent::AFTER_EDIT, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $model['id'],
+                    'before' => $before,
+                    'after' => $model->toArray(),
+                ]);
                 continue;
             }
             // 添加菜单
+            $isNew = !$model;
             if (!$model) {
                 $model = new AdminRule;
             }
+            $adminId = (int) (request()?->uid ?? 0);
+            $before = $isNew ? [] : $model->toArray();
+            if ($isNew) {
+                // 新增前事件
+                AdminRuleEvent::dispatch(AdminRuleEvent::BEFORE_ADD, [
+                    'admin_id' => $adminId,
+                    'data' => $value,
+                ]);
+            } else {
+                // 修改前事件
+                AdminRuleEvent::dispatch(AdminRuleEvent::BEFORE_EDIT, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $model['id'],
+                    'before' => $before,
+                    'data' => $value,
+                ]);
+            }
             if (!$model->save($value)) {
                 throw new Exception('菜单保存失败');
+            }
+            if ($isNew) {
+                // 新增后事件
+                AdminRuleEvent::dispatch(AdminRuleEvent::AFTER_ADD, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $model['id'],
+                    'data' => $model->toArray(),
+                ]);
+            } else {
+                // 修改后事件
+                AdminRuleEvent::dispatch(AdminRuleEvent::AFTER_EDIT, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $model['id'],
+                    'before' => $before,
+                    'after' => $model->toArray(),
+                ]);
             }
             // 是否递归添加
             if (!empty($value['children'])) {
@@ -335,7 +386,21 @@ class Menus
                 continue;
             }
             // 删除所有子菜单
+            $adminId = (int) (request()?->uid ?? 0);
+            $before = $model->toArray();
+            // 删除前事件
+            AdminRuleEvent::dispatch(AdminRuleEvent::BEFORE_DEL, [
+                'admin_id' => $adminId,
+                'id' => (int) $model['id'],
+                'before' => $before,
+            ]);
             $model->delete();
+            // 删除后事件
+            AdminRuleEvent::dispatch(AdminRuleEvent::AFTER_DEL, [
+                'admin_id' => $adminId,
+                'id' => (int) $model['id'],
+                'before' => $before,
+            ]);
         }
         // 删除父级菜单
         foreach ($topMenus as $value) {
@@ -353,7 +418,21 @@ class Menus
             if ($children) {
                 continue;
             }
+            $adminId = (int) (request()?->uid ?? 0);
+            $before = $model->toArray();
+            // 删除前事件
+            AdminRuleEvent::dispatch(AdminRuleEvent::BEFORE_DEL, [
+                'admin_id' => $adminId,
+                'id' => (int) $model['id'],
+                'before' => $before,
+            ]);
             $model->delete();
+            // 删除后事件
+            AdminRuleEvent::dispatch(AdminRuleEvent::AFTER_DEL, [
+                'admin_id' => $adminId,
+                'id' => (int) $model['id'],
+                'before' => $before,
+            ]);
         }
     }
 
@@ -374,8 +453,37 @@ class Menus
         }
         // 获取菜单表名（含表前缀）
         $table = (new AdminRule)->getTable();
+        // 清空前先取出全部菜单，用于派发删除事件
+        $adminId = (int) (request()?->uid ?? 0);
+        $rows = AdminRule::select()->toArray();
+        foreach ($rows as $row) {
+            // 删除前事件
+            AdminRuleEvent::dispatch(AdminRuleEvent::BEFORE_DEL, [
+                'admin_id' => $adminId,
+                'id' => (int) $row['id'],
+                'before' => $row,
+            ]);
+        }
         // 清空菜单表，自增ID从1开始
-        Db::execute("TRUNCATE TABLE `{$table}`");
+        if (Mysql::isSqlite()) {
+            // SQLite 不支持 TRUNCATE，改为删除数据并重置自增序列
+            Db::execute("DELETE FROM `{$table}`");
+            try {
+                Db::execute("DELETE FROM `sqlite_sequence` WHERE `name` = '" . str_replace("'", "''", $table) . "'");
+            } catch (\Throwable $th) {
+                // 无自增序列时忽略
+            }
+        } else {
+            Db::execute("TRUNCATE TABLE `{$table}`");
+        }
+        foreach ($rows as $row) {
+            // 删除后事件
+            AdminRuleEvent::dispatch(AdminRuleEvent::AFTER_DEL, [
+                'admin_id' => $adminId,
+                'id' => (int) $row['id'],
+                'before' => $row,
+            ]);
+        }
         // 清除菜单字典缓存
         Cache::delete('menu_title_dict');
         // 获取所有插件菜单文件

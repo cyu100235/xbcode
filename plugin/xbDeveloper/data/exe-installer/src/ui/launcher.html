@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+    * { box-sizing: border-box; }
+    .is-hidden { display: none !important; }
+    html, body {
+        width: 100%; height: 100%; margin: 0; padding: 0;
+        font-family: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+        color: #e5e9f5;
+        background: radial-gradient(110% 90% at 15% 0%, #0f4c9e 0%, #0a3270 45%, #051a3d 100%);
+        overflow: hidden;
+        user-select: none;
+    }
+    .wrap {
+        width: 100%; height: 100%;
+        display: flex; align-items: center; justify-content: center;
+        position: relative;
+    }
+    .bg-glow {
+        position: absolute; width: 560px; height: 560px; border-radius: 50%;
+        background: radial-gradient(circle, rgba(56, 168, 255, .34), transparent 65%);
+        filter: blur(20px);
+        animation: breathe 4.8s ease-in-out infinite;
+    }
+    @keyframes breathe { 0%, 100% { opacity: .65; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
+    .card {
+        position: relative;
+        width: 440px;
+        padding: 42px 38px 36px;
+        border-radius: 24px;
+        background: rgba(255, 255, 255, .06);
+        border: 1px solid rgba(255, 255, 255, .14);
+        box-shadow: 0 30px 80px rgba(0, 0, 0, .42);
+        backdrop-filter: blur(14px);
+        text-align: center;
+    }
+    .logo-box {
+        width: 84px; height: 84px; margin: 0 auto 20px;
+        border-radius: 22px;
+        background: rgba(255, 255, 255, .12);
+        border: 1px solid rgba(255, 255, 255, .24);
+        box-shadow: 0 16px 36px rgba(0, 0, 0, .32);
+        display: flex; align-items: center; justify-content: center;
+        overflow: hidden;
+    }
+    .logo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .logo-fallback { display: none; font-size: 34px; font-weight: 800; letter-spacing: -1px; color: #fff; }
+    .logo-fallback.show { display: flex; }
+    .title { font-size: 23px; font-weight: 700; letter-spacing: .4px; }
+    .subtitle { margin-top: 8px; font-size: 13px; color: rgba(229, 233, 245, .68); line-height: 1.7; }
+    .spinner {
+        width: 42px; height: 42px; margin: 28px auto 16px;
+        border-radius: 50%;
+        border: 3px solid rgba(255, 255, 255, .16);
+        border-top-color: #62c2ff;
+        animation: spin .9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .status-text { font-size: 13.5px; color: #cdd6f4; min-height: 20px; }
+    .dots::after {
+        content: "";
+        animation: dots 1.4s steps(4, end) infinite;
+    }
+    @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+    .error-box { display: none; text-align: left; margin-top: 20px; }
+    .error-box.show { display: block; }
+    .error-title { color: #fecaca; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+    .error-msg { font-size: 12.5px; color: #fca5a5; line-height: 1.7; word-break: break-all; }
+    .error-log {
+        margin-top: 12px; padding: 12px 14px; border-radius: 12px;
+        background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .08);
+        font-family: "Cascadia Code", "Consolas", monospace; font-size: 11.5px; line-height: 1.7;
+        color: #cbd5e1; max-height: 150px; overflow-y: auto; white-space: pre-wrap; user-select: text;
+    }
+    .retry-btn {
+        margin-top: 18px; width: 100%; height: 42px; border-radius: 12px; border: none;
+        background: linear-gradient(135deg, #1268e8, #2ea8ff);
+        color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+        box-shadow: 0 10px 24px rgba(18, 104, 232, .35);
+    }
+    .retry-btn:hover { filter: brightness(1.05); }
+    .foot { margin-top: 26px; font-size: 11.5px; color: rgba(229, 233, 245, .42); }
+</style>
+</head>
+<body>
+<div class="wrap">
+    <div class="bg-glow"></div>
+    <div class="card">
+        <div class="logo-box">
+            <img id="logo" src="{{ICON}}" alt="" onerror="this.classList.add('is-hidden');document.getElementById('fallback').classList.add('show');">
+            <span class="logo-fallback" id="fallback">Xb</span>
+        </div>
+        <div class="title">{{TITLE}}</div>
+        <div class="subtitle" id="subtitle">正在启动本地服务，稍后将自动进入管理后台</div>
+        <div class="spinner" id="spinner"></div>
+        <div class="status-text"><span id="statusText">正在启动服务</span><span class="dots" id="dots"></span></div>
+        <div class="error-box" id="errorBox">
+            <div class="error-title">服务启动失败</div>
+            <div class="error-msg" id="errorMsg"></div>
+            <div class="error-log is-hidden" id="errorLog"></div>
+            <button class="retry-btn" id="retryBtn">重试启动</button>
+        </div>
+        <div class="foot">关闭窗口后程序将在系统托盘中继续运行</div>
+    </div>
+</div>
+<script>
+(function () {
+    var bridge = window.chrome && window.chrome.webview;
+    var errorBox = document.getElementById('errorBox');
+    var spinner = document.getElementById('spinner');
+    var dots = document.getElementById('dots');
+    var subtitle = document.getElementById('subtitle');
+
+    function showError(msg, log) {
+        spinner.classList.add('is-hidden');
+        dots.classList.add('is-hidden');
+        document.getElementById('statusText').classList.add('is-hidden');
+        document.getElementById('errorMsg').textContent = msg || '服务启动失败';
+        if (log) {
+            var el = document.getElementById('errorLog');
+            el.textContent = log;
+            el.classList.remove('is-hidden');
+        }
+        errorBox.classList.add('show');
+        subtitle.textContent = '请根据提示处理后重试';
+    }
+
+    function onMessage(evt) {
+        var data = evt.data;
+        if (!data || typeof data !== 'object') { return; }
+        if (data.event === 'status') {
+            if (data.state === 'starting') {
+                errorBox.classList.remove('show');
+                spinner.classList.remove('is-hidden');
+                dots.classList.remove('is-hidden');
+                document.getElementById('statusText').classList.remove('is-hidden');
+                subtitle.textContent = '正在启动本地服务，稍后将自动进入管理后台';
+                document.getElementById('statusText').textContent = data.message || '正在启动服务';
+            } else if (data.state === 'error') {
+                showError(data.message, data.log);
+            }
+        }
+    }
+
+    document.getElementById('retryBtn').onclick = function () {
+        errorBox.classList.remove('show');
+        spinner.classList.remove('is-hidden');
+        dots.classList.remove('is-hidden');
+        document.getElementById('statusText').classList.remove('is-hidden');
+        subtitle.textContent = '正在启动本地服务，稍后将自动进入管理后台';
+        if (bridge) { bridge.postMessage('retry'); }
+    };
+
+    if (bridge) {
+        bridge.addEventListener('message', onMessage);
+        bridge.postMessage('ready');
+    } else {
+        showError('当前环境不支持桌面运行，请通过 launcher.exe 启动。', '');
+    }
+})();
+</script>
+</body>
+</html>

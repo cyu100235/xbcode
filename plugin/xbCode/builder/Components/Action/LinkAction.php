@@ -16,6 +16,10 @@ use plugin\xbCode\builder\Components\Button;
  * @copyright 贵州积木云网络科技有限公司
  * @author 楚羽幽 958416459@qq.com
  * @link https://aisuda.bce.baidu.com/amis/zh-CN/components/action
+ * @method $this width(int|string $value) 列宽（作为表格列使用时生效）
+ * @method $this align(string $value) 列对齐方式（作为表格列使用时生效）
+ * @method $this vAlign(string $value) 列垂直对齐方式（作为表格列使用时生效）
+ * @method $this textOverflow(string $value) 文本溢出处理方式（作为表格列使用时生效）
  * @method $this link(string $value) 跟 url 不同的是，这是单页跳转方式，不会渲染浏览器，请指定 amis 平台内的页面。可用 ${xxx} 取值
  * @method $this block(bool $value) 将按钮宽度调整为其父宽度的选项
  * @method $this level(string $value) 按钮样式

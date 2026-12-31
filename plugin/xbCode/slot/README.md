@@ -331,4 +331,53 @@ class ExtraBootstrap implements Bootstrap
 - **定位键**：列定位使用列的 `name`（如 `addColumn('extra_level', ...)` 的 `extra_level`）；按钮定位使用按钮标题（`label`）。
 - **性能**：行数据插槽运行在列表接口的每次请求中，请使用 `column()` 做批量查询，避免在 `append` 回调中逐行查库。
 
+## 十、表单行插槽（FormContext）
+
+宿主表单页可直接用 [FormContext](FormContext.php) 作为插槽上下文，让其他插件向表单任意位置追加表单行。
+
+宿主派发：
+
+```php
+// 宿主：先通过上下文登记宿主自己的行，再派发插槽，最后统一渲染
+$ctx = new FormContext($builder, $data); // $data 为宿主提供给监听器的业务数据，可省略
+$ctx->addRowGrid([
+    $ctx->addRowStatic('order_no', '单号', $order['order_no']),
+    $ctx->addRowStatic('status', '状态', $order['status']),
+]);
+$ctx->addRowGrid([
+    $ctx->addRowStatic('fee', '手续费', $fee),
+    $ctx->addRowStatic('actual_amount', '实际到账', $actual),
+]);
+Slot::dispatch(OrderController::SLOT_FORM_ROWS, $ctx);
+$ctx->render();
+```
+
+其他插件注册监听器（`$target` 为目标行的字段名，如 `fee`、`order_no`，也可以是注册在后的插件追加行的字段名）：
+
+```php
+Slot::listen(OrderController::SLOT_FORM_ROWS, 'fee', [static::class, 'handle'], false);
+
+public static function handle(FormContext $ctx, string $slot)
+{
+    $data = $ctx->data(); // 宿主传入的业务数据
+    $ctx->addRowGrid([
+        $ctx->addRowStatic('extra_no', '外部单号', $data['order_no']),
+        $ctx->addRowImage('extra_file', '凭证', $data['file']),
+    ]);
+}
+```
+
+| 方法 | 返回值 | 说明 |
+| --- | --- | --- |
+| `__construct(XbForm $builder, mixed $data = null)` | — | 传入宿主表单构建器与业务数据 |
+| `builder()` | `XbForm` | 获取表单构建器 |
+| `data()` | `mixed` | 获取宿主传入的业务数据 |
+| `addRowStatic(string $field, string $title, mixed $value = '')` | mixed | 创建静态文本组件（配合 `addRowGrid` / `addRow` 使用） |
+| `addRowImage(string $field, string $title, mixed $value = '')` | mixed | 创建图片组件（配合 `addRowGrid` / `addRow` 使用） |
+| `addRowGrid(array $components)` | `static` | 追加一行并排组件 |
+| `addRow(mixed $component)` | `static` | 追加一行独占组件 |
+| `render()` | `void` | 按最终顺序把行写入表单构建器 |
+
+定位规则与列插槽一致：`Slot::listen()` 的 `$target` 为目标行的字段名，`$after` 为 true 插到该行之后、false 插到该行之前，`$target` 为空追加到末尾；支持跨监听器前向引用，目标行由注册在后的监听器创建时会自动暂存并在全部监听器执行完毕后统一重定位。
+
 

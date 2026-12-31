@@ -14,6 +14,7 @@ use support\think\Cache;
 use plugin\xbCode\api\ConfigApi;
 use plugin\xbCode\api\PluginsApi;
 use plugin\xbUpload\service\Driver;
+use plugin\xbUpload\event\EngineEvent;
 use plugin\xbUpload\app\model\UploadEngine;
 use plugin\xbUpload\app\validate\EngineValidate;
 
@@ -244,13 +245,45 @@ class EngineApi
     public function add(array $data)
     {
         xbValidate(EngineValidate::class, $data, 'add');
+        $adminId = (int) (request()?->uid ?? 0);
         // 查询数据
         $model = UploadEngine::where('name', $data['name'])->find();
         if (!$model) {
+            // 新增前事件
+            EngineEvent::dispatch(EngineEvent::BEFORE_ADD, [
+                'admin_id' => $adminId,
+                'data' => $data,
+            ]);
             $model = new UploadEngine;
+        } else {
+            // 修改前事件
+            EngineEvent::dispatch(EngineEvent::BEFORE_EDIT, [
+                'admin_id' => $adminId,
+                'id' => (int) $model['id'],
+                'before' => $model->toArray(),
+                'data' => $data,
+            ]);
         }
+        $before = $model->getKey() ? $model->toArray() : [];
+        $isNew = !$model->getKey();
         if (!$model->save($data)) {
             throw new Exception('保存引擎失败');
+        }
+        if ($isNew) {
+            // 新增后事件
+            EngineEvent::dispatch(EngineEvent::AFTER_ADD, [
+                'admin_id' => $adminId,
+                'id' => (int) $model['id'],
+                'data' => $model->toArray(),
+            ]);
+        } else {
+            // 修改后事件
+            EngineEvent::dispatch(EngineEvent::AFTER_EDIT, [
+                'admin_id' => $adminId,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'after' => $model->toArray(),
+            ]);
         }
         $this->getCache(true);
     }
@@ -270,9 +303,25 @@ class EngineApi
         if (!$model) {
             throw new Exception('云储存引擎不存在');
         }
+        $adminId = (int) (request()?->uid ?? 0);
+        $before = $model->toArray();
+        // 修改前事件
+        EngineEvent::dispatch(EngineEvent::BEFORE_EDIT, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'data' => $data,
+        ]);
         if (!$model->save($data)) {
             throw new Exception('编辑引擎失败');
         }
+        // 修改后事件
+        EngineEvent::dispatch(EngineEvent::AFTER_EDIT, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'after' => $model->toArray(),
+        ]);
         $this->getCache(true);
     }
 
@@ -355,9 +404,23 @@ class EngineApi
         if (!$model) {
             throw new Exception('云储存引擎不存在');
         }
+        $adminId = (int) (request()?->uid ?? 0);
+        $before = $model->toArray();
+        // 删除前事件
+        EngineEvent::dispatch(EngineEvent::BEFORE_DEL, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+        ]);
         if (!$model->delete()) {
             throw new Exception('删除引擎失败');
         }
+        // 删除后事件
+        EngineEvent::dispatch(EngineEvent::AFTER_DEL, [
+            'admin_id' => $adminId,
+            'id' => (int) $before['id'],
+            'before' => $before,
+        ]);
         $this->getCache(true);
     }
 

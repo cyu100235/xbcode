@@ -2,6 +2,7 @@
 namespace plugin\xbCode\api;
 
 use Exception;
+use plugin\xbCode\event\AdminRuleEvent;
 use plugin\xbCode\app\model\AdminRule;
 
 /**
@@ -73,9 +74,21 @@ class MenuResponse
                 $menu['path'] = "{$module}/{$controller}/{$action}{$res['value']}";
             }
             $model = new AdminRule;
+            $adminId = (int) (request()?->uid ?? 0);
+            // 新增前事件
+            AdminRuleEvent::dispatch(AdminRuleEvent::BEFORE_ADD, [
+                'admin_id' => $adminId,
+                'data' => $menu,
+            ]);
             if (!$model->save($menu)) {
                 throw new Exception("生成资源菜单失败");
             }
+            // 新增后事件
+            AdminRuleEvent::dispatch(AdminRuleEvent::AFTER_ADD, [
+                'admin_id' => $adminId,
+                'id' => (int) $model['id'],
+                'data' => $model->toArray(),
+            ]);
         }
     }
 

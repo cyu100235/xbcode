@@ -12,6 +12,7 @@ namespace plugin\xbCode\api;
 
 use Exception;
 use plugin\xbCode\app\model\Plugins;
+use plugin\xbCode\event\PluginEvent;
 use Webman\Event\Event;
 
 /**
@@ -83,7 +84,21 @@ class PluginsUninstallApi extends PluginsBaseApi
         // 卸载记录
         $model = Plugins::where('name', $this->name)->find();
         if ($model) {
+            $adminId = (int) (request()?->uid ?? 0);
+            $before = $model->toArray();
+            // 删除前事件
+            PluginEvent::dispatch(PluginEvent::BEFORE_DEL, [
+                'admin_id' => $adminId,
+                'id' => (int) $model['id'],
+                'before' => $before,
+            ]);
             $model->delete();
+            // 删除后事件
+            PluginEvent::dispatch(PluginEvent::AFTER_DEL, [
+                'admin_id' => $adminId,
+                'id' => (int) $model['id'],
+                'before' => $before,
+            ]);
         }
         // 获取插件信息
         $plugin = PluginsApi::make()->get($this->name);

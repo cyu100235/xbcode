@@ -79,6 +79,53 @@ trait JsonTrait
     }
 
     /**
+     * 返回成功确认框，前端弹出确认提示
+     *
+     * 与 success 通知对应，但前端以 Confirm 确认框展示（提交完成后告知结果），
+     * 仅保留确定按钮，点击确定后关闭提示。
+     * @param mixed $msg 提示消息
+     * @param array $data 附带数据
+     * @param string $title 提示标题
+     * @param string $type 提示类型：success / warning / info / error
+     * @return Response
+     * @copyright 贵州积木云网络科技有限公司
+     */
+    protected static function successConfirm(mixed $msg = '操作成功', array $data = [], string $title = '温馨提示', string $type = 'success')
+    {
+        $option['eventName'] = 'EVENT:CONFIRM';
+        $option['state'] = true;
+        $option['eventData'] = [
+            'type' => $type,
+            'title' => $title,
+            'message' => $msg,
+            'confirmButtonText' => '确定',
+            'showCancelButton' => false,
+        ];
+        return static::json($msg, 0, $data, $option);
+    }
+
+    /**
+     * 返回成功提示框，前端弹出 Alert 消息提示
+     *
+     * 与 success 通知、successConfirm 确认框对应，前端以消息提示（Alert）展示结果。
+     * @param mixed $msg 提示消息
+     * @param array $data 附带数据
+     * @param string $type 提示类型：success / warning / info / error
+     * @return Response
+     * @copyright 贵州积木云网络科技有限公司
+     */
+    protected static function successAlert(mixed $msg = '操作成功', array $data = [], string $type = 'success')
+    {
+        $option['eventName'] = 'EVENT:MESSAGE';
+        $option['state'] = true;
+        $option['eventData'] = [
+            'type' => $type,
+            'message' => $msg,
+        ];
+        return static::json($msg, 0, $data, $option);
+    }
+
+    /**
      * 返回成功数据，前端不通知
      * @param mixed $data
      * @return Response

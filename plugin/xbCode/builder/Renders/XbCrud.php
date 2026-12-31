@@ -24,9 +24,21 @@ use plugin\xbCode\builder\Renders\crud\layouts\PromptLayout;
 use plugin\xbCode\builder\Renders\crud\layouts\SidebarLayout;
 use plugin\xbCode\builder\Renders\crud\layouts\ToolbarLayout;
 use plugin\xbCode\builder\Renders\crud\layouts\ComponentLayout;
+use plugin\xbCode\builder\Renders\crud\layouts\LayoutModeLayout;
+use plugin\xbCode\builder\Renders\crud\layouts\CornerLabelLayout;
+use plugin\xbCode\builder\Renders\crud\layouts\CardBadgeLayout;
 
 /**
  * 积木云表格构建器
+ * @method \plugin\xbCode\builder\Components\Table\TableColumn addColumnInline(string $name, string $label, array $items, callable|array $option = [], array $wrapper = [])
+ * @method \plugin\xbCode\builder\Components\Table\TableColumn addColumnInlineTpl(string $name, string $label, string $tpl, callable|array $option = [], array $wrapper = [])
+ * @method \plugin\xbCode\builder\Components\Table\TableColumn addColumnInlineCopy(string $name, string $label, string $content = '', string $text = '复制', callable|array $option = [], array $wrapper = [])
+ * @method \plugin\xbCode\builder\Components\Table\TableColumn addColumnInlineMapping(string $name, string $label, array $map, callable|array $option = [], array $wrapper = [])
+ * @method \plugin\xbCode\builder\Components\Table\TableColumn addColumnInlineDialog(string $name, string $label, string $url, string $text = '查看', array $dialog = [], callable|array $option = [], array $wrapper = [])
+ * @method \plugin\xbCode\builder\Components\Table\TableColumn addColumnInlineLink(string $name, string $label, string $url = '', callable|array $option = [], array $wrapper = [])
+ * @method \plugin\xbCode\builder\Components\Table\TableColumn addColumnInlineAjax(string $name, string $label, string $url, string $text = '操作', callable|array $option = [], array $wrapper = [])
+ * @method \plugin\xbCode\builder\Components\Table\TableColumn addColumnInlineUrl(string $name, string $label, string $url, string $text = '打开', callable|array $option = [], array $wrapper = [])
+ * @method \plugin\xbCode\builder\Components\Table\TableColumn addColumnInlineComponent(string $name, string $label, mixed $component, callable|array $option = [], array $wrapper = [])
  * @copyright 贵州积木云网络科技有限公司
  * @author 楚羽幽 958416459@qq.com
  */
@@ -34,6 +46,12 @@ class XbCrud extends Base
 {
     // 按钮工具类
     use ButtonUtil;
+    // 表格布局模式（表格 / 卡片横向 / 卡片纵向）
+    use LayoutModeLayout;
+    // 卡片大图四角角标
+    use CornerLabelLayout;
+    // 主题大图布局大图四角徽章（与角标互斥）
+    use CardBadgeLayout;
     // 侧边栏布局
     use SidebarLayout;
     // 组件布局
@@ -136,6 +154,10 @@ class XbCrud extends Base
         $this->useCRUD()->autoFillHeight(true);
         // 设置每页显示条数
         $this->useCRUD()->perPage($this->limit);
+        // 设置表格支持的布局模式（默认仅表格）
+        $this->useCRUD()->layoutModes($this->layoutModes);
+        // 设置默认选中的布局模式
+        $this->useCRUD()->defaultLayoutMode($this->defaultLayoutMode);
         // 用来控制从第几行开始懒渲染行
         $this->useCRUD()->lazyRenderAfter($this->limit);
         // 设置分页页码字段名
@@ -150,90 +172,6 @@ class XbCrud extends Base
         $this->addToolbarReload();
         // 设置列配置
         $this->addToolbarColumnsTogglable();
-        // 设置配合隐藏自定义上传输入组合框
-        $this->usePage()->css([
-            // 隐藏上传组件的文件列表，仅保留选择按钮
-            '.xb-hide-upload-file-list .cxd-InputGroup .cxd-FileControl .cxd-FileControl-list' => [
-                'display' => 'none'
-            ],
-            // 上传失败统一由弹窗提示，表单内不再显示「已成功上传 X 个文件…重试上传失败文件」汇总
-            '.xb-hide-upload-file-list .cxd-InputGroup .cxd-FileControl .cxd-FileControl-sum' => [
-                'display' => 'none'
-            ],
-            // 上传按钮沿用输入框边框样式，右侧保留圆角，使其整体融入输入框
-            '.xb-hide-upload-file-list .cxd-InputGroup .cxd-FileControl .cxd-FileControl-selectBtn' => [
-                'border-color' => '#E8E9EB',
-                'border-radius' => '0 4px 4px 0',
-                'margin' => '0'
-            ],
-            // 复制按钮悬停时 amis 会重写整圈边框（含右侧），强制去掉右边框避免多出一条边线
-            '.xb-hide-upload-file-list .cxd-InputGroup .cxd-InputGroup-btn:not(:last-child) .cxd-Button' => [
-                'border-right' => '0 !important'
-            ],
-            // 输入框聚焦时上传按钮未跟随焦点边框色，导致边框线断开，此处补齐为焦点色
-            '.xb-hide-upload-file-list .cxd-InputGroup.is-focused .cxd-FileControl .cxd-FileControl-selectBtn' => [
-                'border-color' => 'var(--InputGroup-addOn-onFocused-borderColor)'
-            ],
-            // 上传进行中（存在进度节点）时冻结上传按钮，并把按钮文字改成「正在上传」
-            // cursor 需 !important：amis 的 .amis-scope .cxd-Button:not(:disabled):not(.is-disabled) 优先级更高
-            '.xb-hide-upload-file-list:has(.cxd-FileControl-progressInfo) .cxd-FileControl-selectBtn' => [
-                'pointer-events' => 'none',
-                'cursor' => 'not-allowed !important',
-                'opacity' => '0.6'
-            ],
-            '.xb-hide-upload-file-list:has(.cxd-FileControl-progressInfo) .cxd-FileControl-selectBtn > span' => [
-                'display' => 'none'
-            ],
-            // 上传按钮左侧显示旋转加载图标（纯 CSS 绘制，无需额外图标资源）
-            '.xb-hide-upload-file-list:has(.cxd-FileControl-progressInfo) .cxd-FileControl-selectBtn::before' => [
-                'content' => '""',
-                'display' => 'inline-block',
-                'width' => '12px',
-                'height' => '12px',
-                'margin-right' => '6px',
-                'vertical-align' => 'middle',
-                'border' => '2px solid var(--colors-brand-5, #2468f2)',
-                'border-top-color' => 'transparent',
-                'border-radius' => '50%',
-                'box-sizing' => 'border-box',
-                // 复用 amis 内置的 @keyframes spin（page.css 不支持声明 @keyframes）
-                'animation' => 'spin 0.8s linear infinite'
-            ],
-            // 隐藏原有「上传/重新上传」文案后改用伪元素显示上传中状态
-            '.xb-hide-upload-file-list:has(.cxd-FileControl-progressInfo) .cxd-FileControl-selectBtn::after' => [
-                'content' => '"正在上传"'
-            ],
-            // 输入框同步显示上传中状态：隐藏原值/占位文案，改由伪元素提示
-            '.xb-hide-upload-file-list:has(.cxd-FileControl-progressInfo) .cxd-TextControl-input' => [
-                'position' => 'relative'
-            ],
-            '.xb-hide-upload-file-list:has(.cxd-FileControl-progressInfo) .cxd-TextControl-input input' => [
-                'color' => 'transparent',
-                'caret-color' => 'transparent',
-                'pointer-events' => 'none'
-            ],
-            '.xb-hide-upload-file-list:has(.cxd-FileControl-progressInfo) .cxd-TextControl-input input::placeholder' => [
-                'color' => 'transparent'
-            ],
-            '.xb-hide-upload-file-list:has(.cxd-FileControl-progressInfo) .cxd-TextControl-input::after' => [
-                'content' => '"正在上传，请稍候…"',
-                'position' => 'absolute',
-                'left' => '12px',
-                'top' => '50%',
-                'transform' => 'translateY(-50%)',
-                'color' => 'var(--colors-neutral-text-6, #999)',
-                'font-size' => '12px',
-                'pointer-events' => 'none'
-            ],
-            // 底部批量操作下拉菜单改为向上弹出
-            // amis 的 dropdown-button 只会向下展开，而底部工具栏紧贴滚动容器底部，
-            // 向下展开的菜单会被 .amis-scope 的 overflow 裁掉，故翻转到按钮上方
-            '.xb-bulk-dropdown .cxd-DropDown-menu-root' => [
-                'top' => 'auto',
-                'bottom' => 'calc(100% + 4px)',
-                'margin' => '0'
-            ],
-        ]);
     }
 
     /**

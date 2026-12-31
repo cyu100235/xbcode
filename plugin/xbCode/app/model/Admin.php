@@ -88,7 +88,7 @@ class Admin extends Model
         $uid = $model->getKey();
         AdminApi::forgetUserinfo($uid);
         // 未提交密码或密码未变更时跳过；此时模型数据已是修改器处理后的密文
-        if (!$model->isChange('password')) {
+        if ($model->getData('password') === $model->getOrigin('password')) {
             return;
         }
         $password = $model->getData('password');

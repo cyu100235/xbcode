@@ -11,10 +11,11 @@ namespace plugin\xbCrontab\api;
 
 use Exception;
 use support\Log;
-use Webman\Event\Event;
 use Brick\VarExporter\VarExporter;
 use plugin\xbCrontab\app\model\Crontab;
 use plugin\xbCrontab\app\model\CrontabLog;
+use plugin\xbCrontab\event\CrontabEvent;
+use plugin\xbCrontab\event\CrontabLogEvent;
 use plugin\xbCrontab\app\process\XbCrontab;
 use plugin\xbCrontab\api\CronExpressionApi;
 use plugin\xbCrontab\app\validate\CrontabValidate;
@@ -55,14 +56,25 @@ class CrontabApi
             $post['cron_desc'] = CronExpressionApi::make()->parseCronExpression($post['cron_expression']);
         }
         
+        $adminId = (int) (request()?->uid ?? 0);
+        // 新增前事件
+        CrontabEvent::dispatch(CrontabEvent::BEFORE_ADD, [
+            'admin_id' => $adminId,
+            'data' => $post,
+        ]);
         $model = new Crontab;
         if (!$model->save($post)) {
             throw new Exception('添加定时任务失败');
         }
         $data = $model->toArray();
+        // 新增后事件
+        CrontabEvent::dispatch(CrontabEvent::AFTER_ADD, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'data' => $data,
+        ]);
         // 发布定时任务更新事件
         ChannelClient::publish(XbCrontab::$eventName, $data);
-        Event::dispatch('xbCrontab.Crontab.add', $data);
         return $data;
     }
 
@@ -88,13 +100,28 @@ class CrontabApi
         if (!$model) {
             throw new Exception('定时任务不存在');
         }
+        $adminId = (int) (request()?->uid ?? 0);
+        $before = $model->toArray();
+        // 修改前事件
+        CrontabEvent::dispatch(CrontabEvent::BEFORE_EDIT, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'data' => $post,
+        ]);
         if (!$model->save($post)) {
             throw new Exception('编辑定时任务失败');
         }
         $data = $model->toArray();
+        // 修改后事件
+        CrontabEvent::dispatch(CrontabEvent::AFTER_EDIT, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'after' => $data,
+        ]);
         // 发布定时任务更新事件
         ChannelClient::publish(XbCrontab::$eventName, $data);
-        Event::dispatch('xbCrontab.Crontab.edit', $data);
         return $data;
     }
 
@@ -113,12 +140,24 @@ class CrontabApi
             throw new Exception('定时任务不存在');
         }
         $data = $model->toArray();
+        $adminId = (int) (request()?->uid ?? 0);
+        // 删除前事件
+        CrontabEvent::dispatch(CrontabEvent::BEFORE_DEL, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $data,
+        ]);
         if (!$model->delete()) {
             throw new Exception('删除定时任务失败');
         }
+        // 删除后事件
+        CrontabEvent::dispatch(CrontabEvent::AFTER_DEL, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $data,
+        ]);
         // 发布定时任务更新事件
         ChannelClient::publish(XbCrontab::$eventName, $data);
-        Event::dispatch('xbCrontab.Crontab.del', $data);
         return $data;
     }
 
@@ -153,7 +192,7 @@ class CrontabApi
             // 记录任务耗时(秒)
             $runSecondTime = microtime(true) - $startTime;
             // 更新数据
-            $model->save([
+            $this->saveRunResult($model, [
                 'last_time' => date('Y-m-d H:i:s'),
                 'error' => '',
             ]);
@@ -164,7 +203,7 @@ class CrontabApi
             // 记录任务耗时(秒)
             $runSecondTime = microtime(true) - $startTime;
             // 更新数据
-            $model->save([
+            $this->saveRunResult($model, [
                 'last_time' => date('Y-m-d H:i:s'),
                 'state' => '30',
                 'error' => $th->getMessage(),
@@ -173,6 +212,35 @@ class CrontabApi
             $this->saveLog((int)$model['id'], $runSecondTime, $th->getMessage());
             throw new Exception($th->getMessage());
         }
+    }
+
+    /**
+     * 保存任务执行结果并派发事件
+     * @param Crontab $model 定时任务模型
+     * @param array $data 执行结果数据
+     * @return void
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    private function saveRunResult(Crontab $model, array $data): void
+    {
+        $adminId = (int) (request()?->uid ?? 0);
+        $before = $model->toArray();
+        // 执行结果写入前事件
+        CrontabEvent::dispatch(CrontabEvent::BEFORE_RUN, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'data' => $data,
+        ]);
+        $model->save($data);
+        // 执行结果写入后事件
+        CrontabEvent::dispatch(CrontabEvent::AFTER_RUN, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'after' => $model->toArray(),
+        ]);
     }
 
     /**
@@ -186,11 +254,26 @@ class CrontabApi
      */
     private function saveLog(int $crontabId, float $runSecondTime, string $remarks)
     {
-        $logModel = new CrontabLog;
-        $logModel->save([
+        $adminId = (int) (request()?->uid ?? 0);
+        $data = [
             'crontab_id' => $crontabId,
             'run_second_time' => $runSecondTime,
             'remarks' => $remarks,
+        ];
+        // 记录日志前事件
+        CrontabLogEvent::dispatch(CrontabLogEvent::BEFORE_LOG, [
+            'admin_id' => $adminId,
+            'crontab_id' => $crontabId,
+            'data' => $data,
+        ]);
+        $logModel = new CrontabLog;
+        $logModel->save($data);
+        // 记录日志后事件
+        CrontabLogEvent::dispatch(CrontabLogEvent::AFTER_LOG, [
+            'admin_id' => $adminId,
+            'id' => (int) $logModel['id'],
+            'crontab_id' => $crontabId,
+            'data' => $logModel->toArray(),
         ]);
     }
 
@@ -438,8 +521,25 @@ class CrontabApi
                 // 历史数据无快照：以配置为基准写入快照；若当前配置与基准不同，视为管理员修改过并冻结，
                 // 避免升级后的首次同步覆盖管理员数据（宁可漏更新也不覆盖）
                 if (!$source && !$force) {
-                    Crontab::where('id', $model->id)->update([
+                    $adminId = (int) (request()?->uid ?? 0);
+                    $before = $model->toArray();
+                    $updateData = [
                         'source_data' => json_encode($target, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    ];
+                    // 修改前事件
+                    CrontabEvent::dispatch(CrontabEvent::BEFORE_EDIT, [
+                        'admin_id' => $adminId,
+                        'id' => (int) $model['id'],
+                        'before' => $before,
+                        'data' => $updateData,
+                    ]);
+                    Crontab::where('id', $model->id)->update($updateData);
+                    // 修改后事件
+                    CrontabEvent::dispatch(CrontabEvent::AFTER_EDIT, [
+                        'admin_id' => $adminId,
+                        'id' => (int) $model['id'],
+                        'before' => $before,
+                        'after' => array_merge($before, $updateData),
                     ]);
                     if ($current !== $target) {
                         $result['skipped'][] = $value['name'];
@@ -518,6 +618,25 @@ class CrontabApi
      */
     public function uninstall(string $pluginName)
     {
-        return Crontab::where('plugin', $pluginName)->delete();
+        $rows = Crontab::where('plugin', $pluginName)->select()->toArray();
+        $adminId = (int) (request()?->uid ?? 0);
+        // 删除前事件（按单条语义逐条派发）
+        foreach ($rows as $row) {
+            CrontabEvent::dispatch(CrontabEvent::BEFORE_DEL, [
+                'admin_id' => $adminId,
+                'id' => (int) $row['id'],
+                'before' => $row,
+            ]);
+        }
+        $result = Crontab::where('plugin', $pluginName)->delete();
+        // 删除后事件
+        foreach ($rows as $row) {
+            CrontabEvent::dispatch(CrontabEvent::AFTER_DEL, [
+                'admin_id' => $adminId,
+                'id' => (int) $row['id'],
+                'before' => $row,
+            ]);
+        }
+        return $result;
     }
 }

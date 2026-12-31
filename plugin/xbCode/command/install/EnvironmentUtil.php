@@ -90,6 +90,18 @@ class EnvironmentUtil
                     $data[$key]['status'] = extension_loaded($value['name']) ? true : false;
                     $data[$key]['value'] = $data[$key]['status'] ? '验证通过' : '验证失败';
                     break;
+                case 'any':
+                    // 任意一个扩展已加载即视为通过（如 pdo_mysql / pdo_sqlite 二选一）
+                    $names = is_array($value['name']) ? $value['name'] : [$value['name']];
+                    $loaded = [];
+                    foreach ($names as $name) {
+                        if (extension_loaded($name)) {
+                            $loaded[] = $name;
+                        }
+                    }
+                    $data[$key]['status'] = !empty($loaded);
+                    $data[$key]['value'] = $data[$key]['status'] ? implode(' / ', $loaded) : '验证失败';
+                    break;
                 case 'class':
                     $data[$key]['status'] = class_exists($value['name']) ? true : false;
                     $data[$key]['value'] = $data[$key]['status'] ? '验证通过' : '验证失败';

@@ -14,6 +14,7 @@ use plugin\xbCode\api\Url;
 use plugin\xbUpload\api\Files;
 use plugin\xbCode\XbController;
 use plugin\xbUpload\api\UploadApi;
+use plugin\xbUpload\event\UploadEvent;
 use plugin\xbUpload\api\UploadChunk;
 use plugin\xbUpload\app\model\Upload;
 use plugin\xbUpload\enum\UploadExtEnum;
@@ -113,9 +114,27 @@ class UploadController extends XbController
         }
         if ($request->method() === 'PUT') {
             $post = $request->post();
+            $adminId = (int) ($request->uid ?? 0);
+            $before = $model->toArray();
+            // 修改前事件
+            UploadEvent::dispatch(UploadEvent::BEFORE_EDIT, [
+                'admin_id' => $adminId,
+                'user_id' => (int) ($before['uid'] ?? 0),
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'data' => $post,
+            ]);
             if (!$model->save($post)) {
                 return $this->fail('修改失败');
             }
+            // 修改后事件
+            UploadEvent::dispatch(UploadEvent::AFTER_EDIT, [
+                'admin_id' => $adminId,
+                'user_id' => (int) ($before['uid'] ?? 0),
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'after' => $model->toArray(),
+            ]);
             return $this->success('修改成功');
         }
         $builder = $this->formView();

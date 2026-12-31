@@ -14,15 +14,16 @@ return [
         "sort" => 1,
         "children" => [
             [
-                "title" => "工作台视图",
+                "title" => "工作空间",
                 "path" => "admin/Index/workbench",
                 "method" => "GET",
                 "type" => "20",
                 "icon" => "",
                 "params" => "",
-                "is_show" => '10',
+                "is_show" => '20',
                 "is_system" => '20',
                 "is_default" => '10',
+                "sort" => 10,
                 "children" => [],
             ],
             [

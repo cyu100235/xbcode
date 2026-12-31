@@ -106,13 +106,17 @@ class TableStructure
                     }
                 } else {
                     $sql = $info['create_sql_real'];
+                    // SQLite 下 MySQL 建表语句需先经 SqliteSql 转换再由驱动执行
+                    $statements = Mysql::isSqlite() ? SqliteSql::convert($sql) : [$sql];
                     if (!$dryRun) {
-                        Mysql::execute($sql);
+                        foreach ($statements as $statement) {
+                            Mysql::execute($statement);
+                        }
                     }
                     $report['tables'][$realName] = [
                         'plugin' => $info['plugin'],
                         'status' => 'created',
-                        'sql' => [$sql],
+                        'sql' => $statements,
                         'columns' => ['added' => [], 'modified' => [], 'dropped' => []],
                         'indexes' => ['added' => [], 'modified' => [], 'dropped' => []],
                     ];
@@ -189,6 +193,18 @@ class TableStructure
      */
     private function syncTable(string $realName, array $info, bool $dryRun): array
     {
+        // SQLite 表结构由 MySQL install.sql 经 SqliteSql 转换后创建，字段类型/枚举已按 SQLite 规则归一化，
+        // 无法与 MySQL 方言声明逐字段、逐索引比对；已存在的表按一致处理，避免生成 SQLite 不支持的 ALTER
+        if (Mysql::isSqlite()) {
+            return [
+                'plugin' => $info['plugin'],
+                'status' => 'ok',
+                'sql' => [],
+                'columns' => ['added' => [], 'modified' => [], 'dropped' => []],
+                'indexes' => ['added' => [], 'modified' => [], 'dropped' => []],
+            ];
+        }
+
         $sqls = [];
         $colStat = ['added' => [], 'modified' => [], 'dropped' => []];
         $idxStat = ['added' => [], 'modified' => [], 'dropped' => []];
@@ -760,6 +776,25 @@ class TableStructure
      */
     private function getDbColumns(string $table): array
     {
+        if (Mysql::isSqlite()) {
+            // 复用 think-orm SQLite 驱动的 getFields() 结果映射为统一字段结构
+            $map = [];
+            foreach (Mysql::getColumns($table) as $col) {
+                $map[strtolower($col['name'])] = [
+                    'name' => $col['name'],
+                    'type' => strtolower($col['type']),
+                    'length' => $col['length'],
+                    'unsigned' => false,
+                    'enum_values' => null,
+                    'is_null' => $col['is_null'],
+                    'is_auto' => $col['is_auto'],
+                    'on_update' => null,
+                    'default' => $this->normalizeDefault($col['default']),
+                    'comment' => (string) $col['comment'],
+                ];
+            }
+            return $map;
+        }
         $safe = addslashes($table);
         $rows = Mysql::query(
             "SELECT COLUMN_NAME, DATA_TYPE, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, COLUMN_COMMENT, EXTRA, "
@@ -820,6 +855,30 @@ class TableStructure
      */
     private function getDbIndexes(string $table): array
     {
+        if (Mysql::isSqlite()) {
+            // think-orm SQLite 驱动未提供索引元数据 API，通过 PRAGMA 读取并映射为统一结构
+            $map = [];
+            $safeTable = str_replace('`', '``', $table);
+            $indexes = Mysql::query("PRAGMA index_list(`{$safeTable}`)");
+            foreach ($indexes as $index) {
+                $origin = strtolower((string) ($index['origin'] ?? ''));
+                $rawName = (string) ($index['name'] ?? '');
+                $key = $origin === 'pk' ? 'primary' : strtolower($rawName);
+                $safeIndex = str_replace('`', '``', $rawName);
+                $columns = Mysql::query("PRAGMA index_info(`{$safeIndex}`)");
+                $ordered = [];
+                foreach ($columns as $column) {
+                    $ordered[(int) ($column['seqno'] ?? 0)] = strtolower((string) ($column['name'] ?? ''));
+                }
+                ksort($ordered);
+                $map[$key] = [
+                    'raw_name' => $origin === 'pk' ? 'PRIMARY' : $rawName,
+                    'unique' => $origin === 'pk' || !empty($index['unique']),
+                    'columns' => array_values($ordered),
+                ];
+            }
+            return $map;
+        }
         $rows = Mysql::query("SHOW INDEX FROM `{$table}`");
         $map = [];
         foreach ($rows as $row) {

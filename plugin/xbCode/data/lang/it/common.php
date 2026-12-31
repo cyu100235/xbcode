@@ -893,4 +893,12 @@ return [
     '打开方式' => 'Modalità di apertura',
     '当前页面' => 'Pagina corrente',
     '新窗口' => 'Nuova finestra',
+    '自定义' => 'Personalizzato',
+    '卡片背景图' => 'Immagine di sfondo della scheda',
+    '可选，作为卡片整体背景铺满展示，建议尺寸：520*400 像素，支持jpg、jpeg、png格式' => 'Facoltativo, visualizzato come sfondo completo della scheda; dimensioni consigliate: 520*400 pixel; supporta jpg, jpeg, png',
+    '跳转地址仅支持站内路径或 http(s) 链接' => 'URL del link supporta solo percorsi interni o link http(s)',
+    '弹窗打开' => 'Apri in finestra popup',
+    '弹窗组件接口' => 'Interfaccia componente popup',
+    '打开方式为「弹窗打开」时生效，填写后端返回 Vue 组件的接口地址' => 'Valido quando è selezionato "Apri in finestra popup"; inserire l’URL API che restituisce il componente Vue',
+    '弹窗接口仅支持站内路径或 http(s) 链接' => 'L’API popup supporta solo percorsi interni o link http(s)',
 ];

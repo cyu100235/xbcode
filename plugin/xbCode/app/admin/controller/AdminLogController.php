@@ -14,6 +14,8 @@ use support\Response;
 use plugin\xbCode\api\Url;
 use plugin\xbCode\enum\YesEnum;
 use plugin\xbCode\app\model\Admin;
+use plugin\xbCode\api\AdminLogApi;
+use plugin\xbCode\event\AdminLogEvent;
 use plugin\xbCode\enum\LogActionEnum;
 use plugin\xbCode\enum\LogResultEnum;
 use plugin\xbCode\app\model\AdminLog;
@@ -40,6 +42,13 @@ class AdminLogController extends BaseController
     {
         if ($request->get('_act')) {
             $builder = XbCrud::make();
+            // 管理员日志列表实时刷新：每 3 秒静默拉取，弹窗打开期间暂停
+            $builder->useCRUD()->interval(3000)->silentPolling(true)->stopAutoRefreshWhenModalIsOpen(true);
+            // 表格顶部自动刷新说明：复用头部提示 Vue 组件渲染
+            $builder->addHeaderPrompt('本页表格数据每 3 秒自动刷新，打开弹窗期间暂停刷新。')
+                ->title('温馨提示')
+                ->type('info')
+                ->showIcon(true);
             // 清空日志属高危操作，仅系统管理员/系统角色可执行
             if ($this->isSystemAdmin()) {
                 $builder->addHeaderConfirm('清空日志', Url::make('clear'), [
@@ -97,7 +106,15 @@ class AdminLogController extends BaseController
         if (count($range) === 2) {
             $query->whereBetween('create_at', [trim((string) $range[0]), trim((string) $range[1])]);
         }
-        return $this->successData($query->paginate());
+        $paginator = $query->paginate()->toArray();
+        // 历史日志可能把路由地址直接写入操作菜单，展示时转为可读名称
+        foreach ($paginator['data'] as &$row) {
+            if (isset($row['menu_title'])) {
+                $row['menu_title'] = AdminLogApi::formatMenuTitle((string) $row['menu_title']);
+            }
+        }
+        unset($row);
+        return $this->successData($paginator);
     }
 
     /**
@@ -118,6 +135,8 @@ class AdminLogController extends BaseController
         // 操作类型/结果转为可读文本
         $data['action_text'] = LogActionEnum::getFieldValue((string) $data['action'], (string) $data['action']);
         $data['result_text'] = LogResultEnum::getFieldValue((string) $data['result'], (string) $data['result']);
+        // 历史日志菜单列可能是路由地址，展示时转为可读名称
+        $data['menu_title'] = AdminLogApi::formatMenuTitle((string) ($data['menu_title'] ?? ''));
         // 操作参数格式化输出
         $data['params_text'] = $this->formatParams((string) $data['params']);
         $builder = XbForm::make();
@@ -184,9 +203,23 @@ class AdminLogController extends BaseController
         if (!$model) {
             return $this->fail('数据不存在');
         }
+        $adminId = (int) ($request->uid ?? 0);
+        $before = $model->toArray();
+        // 删除前事件
+        AdminLogEvent::dispatch(AdminLogEvent::BEFORE_DEL, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+        ]);
         if (!$model->delete()) {
             return $this->fail('删除失败');
         }
+        // 删除后事件
+        AdminLogEvent::dispatch(AdminLogEvent::AFTER_DEL, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+        ]);
         return $this->success('删除成功');
     }
 
@@ -207,7 +240,25 @@ class AdminLogController extends BaseController
         if (empty($ids)) {
             return $this->fail('请选择要删除的数据');
         }
+        $adminId = (int) ($request->uid ?? 0);
+        $rows = AdminLog::whereIn('id', $ids)->select()->toArray();
+        // 删除前事件（按单条语义逐条派发）
+        foreach ($rows as $row) {
+            AdminLogEvent::dispatch(AdminLogEvent::BEFORE_DEL, [
+                'admin_id' => $adminId,
+                'id' => (int) $row['id'],
+                'before' => $row,
+            ]);
+        }
         AdminLog::whereIn('id', $ids)->delete();
+        // 删除后事件
+        foreach ($rows as $row) {
+            AdminLogEvent::dispatch(AdminLogEvent::AFTER_DEL, [
+                'admin_id' => $adminId,
+                'id' => (int) $row['id'],
+                'before' => $row,
+            ]);
+        }
         return $this->success('删除成功');
     }
 
@@ -224,7 +275,39 @@ class AdminLogController extends BaseController
         if (!$this->isSystemAdmin()) {
             throw new ExceptionForbidden('仅系统管理员可清空操作日志');
         }
-        AdminLog::where('id', '>', 0)->delete();
+        // 分块读取并删除，按单条语义派发事件，避免一次性加载全部日志占用内存
+        $adminId = (int) ($request->uid ?? 0);
+        $lastId = 0;
+        while (true) {
+            $rows = AdminLog::where('id', '>', $lastId)
+                ->order('id asc')
+                ->limit(500)
+                ->select()
+                ->toArray();
+            if (empty($rows)) {
+                break;
+            }
+            $chunkIds = [];
+            foreach ($rows as $row) {
+                $chunkIds[] = (int) $row['id'];
+                // 清空日志前事件
+                AdminLogEvent::dispatch(AdminLogEvent::BEFORE_CLEAR, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $row['id'],
+                    'before' => $row,
+                ]);
+            }
+            $lastId = max($chunkIds);
+            AdminLog::whereIn('id', $chunkIds)->delete();
+            foreach ($rows as $row) {
+                // 清空日志后事件
+                AdminLogEvent::dispatch(AdminLogEvent::AFTER_CLEAR, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $row['id'],
+                    'before' => $row,
+                ]);
+            }
+        }
         return $this->success('日志已清空');
     }
 

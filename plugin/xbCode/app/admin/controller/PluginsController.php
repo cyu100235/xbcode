@@ -15,6 +15,8 @@ use plugin\xbCode\api\LogApi;
 use plugin\xbCode\utils\DirUtil;
 use plugin\xbCode\api\ConfigApi;
 use plugin\xbCode\api\PluginsApi;
+use plugin\xbCode\event\PluginEvent;
+use plugin\xbCode\app\model\Plugins;
 use plugin\xbCode\api\PluginsImportApi;
 use plugin\xbCode\api\PluginsInstallApi;
 use plugin\xbCode\api\PluginsUninstallApi;
@@ -229,9 +231,24 @@ class PluginsController extends BaseController
         if (!is_dir($pluginPath)) {
             return $this->fail("插件 {$name} 不存在");
         }
+        $adminId = (int) (request()?->uid ?? 0);
+        $record = Plugins::where('name', $name)->find();
+        $before = $record ? $record->toArray() : $plugin;
+        // 删除前事件
+        PluginEvent::dispatch(PluginEvent::BEFORE_DEL, [
+            'admin_id' => $adminId,
+            'id' => $record ? (int) $record['id'] : 0,
+            'before' => $before,
+        ]);
         DirUtil::delDir($pluginPath);
         // 刷新插件列表缓存
         PluginsApi::make()->getCache(true);
+        // 删除后事件
+        PluginEvent::dispatch(PluginEvent::AFTER_DEL, [
+            'admin_id' => $adminId,
+            'id' => $record ? (int) $record['id'] : 0,
+            'before' => $before,
+        ]);
         Event::dispatch('xbCode.Plugins.del', $plugin);
         return $this->success("删除成功");
     }

@@ -18,6 +18,8 @@ use Tinywan\Jwt\JwtToken;
 use plugin\xbCode\enum\LogActionEnum;
 use plugin\xbCode\enum\LogResultEnum;
 use plugin\xbCode\utils\IpUtil;
+use plugin\xbCode\utils\FieldLabelUtil;
+use plugin\xbCode\event\AdminLogEvent;
 use plugin\xbCode\app\model\AdminLog;
 use plugin\xbCode\app\model\AdminRule;
 
@@ -86,6 +88,56 @@ class AdminLogApi
     ];
 
     /**
+     * 常用操作方法中文名称（未登记为菜单的操作按此命名，避免直接展示路由地址）
+     * @var array
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    private const ACTION_LABELS = [
+        'add' => '添加',
+        'edit' => '修改',
+        'del' => '删除',
+        'delBatch' => '批量删除',
+        'rowEdit' => '编辑列',
+        'quickSave' => '快捷保存',
+        'quickSaveItem' => '快捷保存',
+        'state' => '状态变更',
+        'batchStatus' => '批量状态变更',
+        'clear' => '清空',
+        'config' => '保存配置',
+        'tabs' => '保存配置',
+        'import' => '导入',
+        'importTemplate' => '导入模板',
+        'export' => '导出',
+        'install' => '安装',
+        'uninstall' => '卸载',
+        'refresh' => '刷新',
+        'recreateMenus' => '重建菜单',
+        'reset' => '重置',
+        'resetTask' => '重置任务',
+        'kick' => '强制下线',
+        'kickAll' => '全部强制下线',
+        'kickoutLogin' => '强制下线',
+        'auth' => '授权',
+        'theme' => '主题设置',
+        'audit' => '审核',
+        'pay' => '支付',
+        'void' => '作废',
+        'sync' => '同步',
+        'syncOne' => '同步',
+        'settleCycle' => '结算周期设置',
+        'adjustBalance' => '调整余额',
+        'adjustPoints' => '调整积分',
+        'push' => '推送',
+        'save' => '保存',
+        'create' => '创建',
+        'enable' => '启用/禁用',
+        'rotate' => '轮换',
+        'upload' => '上传',
+        'issue' => '发放',
+    ];
+
+    /**
      * 菜单标题缓存
      * @var array
      * @copyright 贵州积木云网络科技有限公司
@@ -125,7 +177,7 @@ class AdminLogApi
             if (!$ids) {
                 return [];
             }
-            $modelClass = $this->resolveModelClass((string) ($request->controller ?? ''));
+            $modelClass = FieldLabelUtil::resolveModelClass((string) ($request->controller ?? ''));
             if (!$modelClass || !class_exists($modelClass)) {
                 return [];
             }
@@ -206,8 +258,21 @@ class AdminLogApi
             }
             // 查询所在城市
             $data['city'] = IpUtil::getCity($data['ip']);
+            // 新增前事件
+            AdminLogEvent::dispatch(AdminLogEvent::BEFORE_ADD, [
+                'admin_id' => (int) $data['admin_id'],
+                'data' => $data,
+            ]);
             // 保存日志
-            (new AdminLog)->save($data);
+            $model = new AdminLog;
+            if ($model->save($data)) {
+                // 新增后事件
+                AdminLogEvent::dispatch(AdminLogEvent::AFTER_ADD, [
+                    'admin_id' => (int) $data['admin_id'],
+                    'id' => (int) $model['id'],
+                    'data' => $model->toArray(),
+                ]);
+            }
         } catch (Throwable $th) {
             // 日志记录失败不影响业务
             Log::error("管理员操作日志记录失败：{$th->getMessage()}");
@@ -332,11 +397,12 @@ class AdminLogApi
             $content = "删除「{$menuTitle}」" . ($ids !== '' ? "：ID={$ids}" : '');
             return mb_substr($content, 0, 500);
         }
+        $labels = FieldLabelUtil::fromController((string) ($request->controller ?? ''));
         if ($method === 'PUT') {
-            return $this->buildEditContent($request, $menuTitle, $params, $oldRows);
+            return $this->buildEditContent($request, $menuTitle, $params, $oldRows, $labels);
         }
         // POST 新增
-        $fields = $this->buildFieldList($params);
+        $fields = $this->buildFieldList($params, $labels);
         $content = "新增「{$menuTitle}」" . ($fields !== '' ? "：{$fields}" : '');
         return mb_substr($content, 0, 500);
     }
@@ -349,11 +415,12 @@ class AdminLogApi
      * @param string $menuTitle
      * @param array $params
      * @param array $oldRows 操作执行前的数据快照
+     * @param array $labels 表字段备注映射
      * @return string
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    private function buildEditContent(Request $request, string $menuTitle, array $params, array $oldRows): string
+    private function buildEditContent(Request $request, string $menuTitle, array $params, array $oldRows, array $labels = []): string
     {
         $ids = $this->parseIds($params['ids'] ?? ($params['id'] ?? 0));
         if (!$ids) {
@@ -362,7 +429,7 @@ class AdminLogApi
         $header = "修改「{$menuTitle}」" . ($ids ? '(ID=' . implode(',', $ids) . ')' : '');
         // 无快照（非标准接口或读取失败）时，退回按提交参数罗列
         if (!$oldRows) {
-            $fields = $this->buildFieldList($params);
+            $fields = $this->buildFieldList($params, $labels);
             return mb_substr($header . ($fields !== '' ? "：{$fields}" : ''), 0, 500);
         }
         $newRows = $this->loadRowsByIds($request, $ids);
@@ -381,7 +448,7 @@ class AdminLogApi
                 if ($oldText === $newText) {
                     continue;
                 }
-                $label = self::FIELD_LABELS[$key] ?? $key;
+                $label = FieldLabelUtil::label((string) $key, $labels, self::FIELD_LABELS);
                 $pair = "{$label}：{$oldText} → {$newText}";
                 $changes[$pair] = ($changes[$pair] ?? 0) + 1;
             }
@@ -411,7 +478,7 @@ class AdminLogApi
         if (!$ids) {
             return [];
         }
-        $modelClass = $this->resolveModelClass((string) ($request->controller ?? ''));
+        $modelClass = FieldLabelUtil::resolveModelClass((string) ($request->controller ?? ''));
         if (!$modelClass || !class_exists($modelClass)) {
             return [];
         }
@@ -427,46 +494,21 @@ class AdminLogApi
     }
 
     /**
-     * 解析控制器对应的模型类
-     * @param string $controller
-     * @return string
-     * @copyright 贵州积木云网络科技有限公司
-     * @author 楚羽幽 958416459@qq.com
-     */
-    private function resolveModelClass(string $controller): string
-    {
-        if (empty($controller) || !class_exists($controller)) {
-            return '';
-        }
-        // 控制器显式声明的日志模型优先
-        $props = (new \ReflectionClass($controller))->getDefaultProperties();
-        if (!empty($props['logModel']) && is_string($props['logModel'])) {
-            return $props['logModel'];
-        }
-        // 由 plugin\{Plugin}\app\{module}\controller\{X}Controller 推断 plugin\{Plugin}\app\model\{X}
-        if (!preg_match('#^(plugin\\\\[^\\\\]+)\\\\app\\\\[^\\\\]+\\\\controller\\\\(.+)$#', $controller, $matches)) {
-            return '';
-        }
-        $pluginNamespace = $matches[1];
-        $className = str_replace(config('app.controller_suffix', 'Controller'), '', $matches[2]);
-        return "{$pluginNamespace}\\app\\model\\{$className}";
-    }
-
-    /**
      * 构建字段列表文本
      * @param array $params
+     * @param array $labels 表字段备注映射
      * @return string
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    private function buildFieldList(array $params): string
+    private function buildFieldList(array $params, array $labels = []): string
     {
         $list = [];
         foreach ($params as $key => $value) {
             if ($key === 'id') {
                 continue;
             }
-            $label = self::FIELD_LABELS[$key] ?? $key;
+            $label = FieldLabelUtil::label((string) $key, $labels, self::FIELD_LABELS);
             $list[] = "{$label}={$this->formatValue($value)}";
         }
         return implode('，', $list);
@@ -510,18 +552,112 @@ class AdminLogApi
         if (array_key_exists($path, self::$menuTitleCache)) {
             return self::$menuTitleCache[$path];
         }
-        $title = '';
-        try {
-            $title = (string) AdminRule::where('path', $path)->value('title', '');
-            if ($title === '') {
-                $title = (string) AdminRule::whereLike('path', "%{$path}%")->value('title', '');
-            }
-        } catch (Throwable $th) {
-            $title = '';
+        $title = $this->findMenuTitle($path);
+        if ($title === '') {
+            // 未登记为权限菜单的操作，按「所属模块 + 动作」生成可读名称，不直接展示路由地址
+            $title = $this->buildFallbackTitle($path, $request);
         }
-        $title = $title ?: $path;
         self::$menuTitleCache[$path] = $title;
         return $title;
+    }
+
+    /**
+     * 按权限菜单地址查询菜单名称
+     * @param string $path 菜单地址
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    private function findMenuTitle(string $path): string
+    {
+        try {
+            $title = (string) AdminRule::where('path', $path)->value('title', '');
+            if ($title !== '') {
+                return $title;
+            }
+            $title = (string) AdminRule::whereLike('path', "%{$path}%")->value('title', '');
+            if ($title !== '') {
+                return $title;
+            }
+            // 兼容菜单地址不带模块前缀（如 Movie/index）的历史数据
+            $shortPath = preg_replace('#^[^/]+/#', '', $path);
+            if ($shortPath !== '' && $shortPath !== $path) {
+                return (string) AdminRule::where('path', $shortPath)->value('title', '');
+            }
+        } catch (Throwable $th) {
+            return '';
+        }
+        return '';
+    }
+
+    /**
+     * 为未登记菜单的操作生成可读名称
+     * @param string $path 菜单地址
+     * @param Request $request
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    private function buildFallbackTitle(string $path, Request $request): string
+    {
+        $segments = explode('/', trim($path, '/'));
+        $action = (string) array_pop($segments);
+        $controller = (string) array_pop($segments);
+        $actionTitle = self::ACTION_LABELS[$action] ?? '';
+        $groupTitle = '';
+        try {
+            $query = AdminRule::whereLike('path', "%/{$controller}/%");
+            // 通用配置路由的 plugin 来自路由参数，优先于控制器所属插件
+            $plugin = $request->route ? (string) ($request->route->param('plugin') ?? '') : '';
+            if ($plugin === '') {
+                $plugin = (string) ($request->plugin ?? '');
+            }
+            if ($plugin !== '') {
+                $query->where('plugin', $plugin);
+            }
+            $sibling = $query->field('id,pid')->find();
+            if ($sibling) {
+                // 向上回溯到目录级菜单名称（最多三级），如「短剧管理」
+                $pid = (int) ($sibling['pid'] ?? 0);
+                for ($i = 0; $i < 3 && $pid > 0; $i++) {
+                    $parent = AdminRule::where('id', $pid)->field('title,pid')->find();
+                    if (!$parent) {
+                        break;
+                    }
+                    $groupTitle = (string) ($parent['title'] ?? '');
+                    $pid = (int) ($parent['pid'] ?? 0);
+                }
+            }
+        } catch (Throwable $th) {
+            $groupTitle = '';
+        }
+        if ($groupTitle !== '' && $actionTitle !== '') {
+            return "{$groupTitle}-{$actionTitle}";
+        }
+        if ($groupTitle !== '') {
+            return $groupTitle;
+        }
+        if ($actionTitle !== '') {
+            return $actionTitle;
+        }
+        return '其他操作';
+    }
+
+    /**
+     * 规整菜单标题：历史日志或未匹配菜单可能把路由地址写入菜单列，展示时转为可读名称
+     * @param string $menuTitle 菜单标题
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function formatMenuTitle(string $menuTitle): string
+    {
+        $menuTitle = trim($menuTitle);
+        if ($menuTitle === '' || !str_contains($menuTitle, '/')) {
+            return $menuTitle;
+        }
+        $action = basename($menuTitle);
+        return self::ACTION_LABELS[$action] ?? '其他操作';
     }
 
     /**
@@ -542,6 +678,18 @@ class AdminLogApi
         $suffix = config('app.controller_suffix', 'Controller');
         $controllerName = basename(str_replace('\\', '/', $controller));
         $controllerName = str_replace($suffix, '', $controllerName);
+        // 通用配置路由（/app/{plugin}/admin/Config|Tabs/{name}）按路由参数还原真实菜单地址
+        if ($controllerName === 'Config' && $request->route) {
+            $name = trim((string) ($request->route->param('name') ?? ''));
+            if ($name !== '') {
+                if ($action === 'config') {
+                    $action = $name;
+                } elseif ($action === 'tabs') {
+                    $controllerName = 'Tabs';
+                    $action = $name;
+                }
+            }
+        }
         // 模块名称
         $module = (string) ($request->app ?? '');
         $path = "{$controllerName}/{$action}";

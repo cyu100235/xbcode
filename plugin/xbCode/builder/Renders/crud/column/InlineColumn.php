@@ -15,6 +15,7 @@ use plugin\xbCode\builder\Components\Mapping;
 use plugin\xbCode\builder\Components\Action\UrlAction;
 use plugin\xbCode\builder\Components\Action\LinkAction;
 use plugin\xbCode\builder\Components\Action\AjaxAction;
+use plugin\xbCode\builder\Components\Action\CopyAction;
 use plugin\xbCode\builder\Components\Table\TableColumn;
 use plugin\xbCode\builder\Components\Action\DialogAction;
 
@@ -33,9 +34,10 @@ trait InlineColumn
      * @param string $name 列键名
      * @param string $label 列标题
      * @param array $items 单元格内容，按顺序横向排列，每项为数组：
-     * - `type` 内容类型：`link` 单页跳转、`dialog` 弹窗、`ajax` 请求、`url` 新页跳转、`tpl` 模板、`mapping` 映射标签、`component` 组件实例
+     * - `type` 内容类型：`link` 单页跳转、`dialog` 弹窗、`copy` 复制、`ajax` 请求、`url` 新页跳转、`tpl` 模板、`mapping` 映射标签、`component` 组件实例
      * - `field` 取值字段名（amis 变量名），`text` 未设置时展示该字段值
      * - `text` 展示文本，支持 amis 表达式，默认 `${field}`
+     * - `content` 复制内容（`type=copy` 时使用，支持 `${field}` 表达式，未设置时取 `field` 字段值）
      * - `prefix` / `suffix` 展示文本前后缀
      * - `placeholder` 字段为空时的展示文本
      * - `url` 跳转 / 弹窗 / 请求地址
@@ -86,6 +88,302 @@ trait InlineColumn
     }
 
     /**
+     * 添加模板内联列（单 type=tpl 组件，外部最少只需传 name / label / tpl）
+     * @param string $name 列键名
+     * @param string $label 列标题
+     * @param string $tpl 模板内容
+     * @param callable|array $option 列配置
+     * @param array $wrapper 单元格容器配置
+     * @return TableColumn
+     */
+    public function addColumnInlineTpl(string $name, string $label, string $tpl, callable|array $option = [], array $wrapper = []): TableColumn
+    {
+        return $this->addColumnInline($name, $label, [$this->inlineTpl($tpl)], $option, $wrapper);
+    }
+
+    /**
+     * 添加「字段文本 + 复制按钮」内联列
+     * 外部最少只需传 name / label，默认展示字段值并提供复制按钮，复制内容默认同字段值
+     * @param string $name 列键名（同时作为展示字段）
+     * @param string $label 列标题
+     * @param string $content 复制内容，支持 ${field} 表达式，为空时复制当前字段值
+     * @param string $text 复制按钮文字，默认「复制」
+     * @param callable|array $option 列配置
+     * @param array $wrapper 单元格容器配置
+     * @return TableColumn
+     */
+    public function addColumnInlineCopy(string $name, string $label, string $content = '', string $text = '复制', callable|array $option = [], array $wrapper = []): TableColumn
+    {
+        $content = trim($content) !== '' ? $content : '${' . $name . '}';
+        $wrapper = $wrapper ?: [
+            'style' => [
+                'display' => 'flex',
+                'align-items' => 'center',
+                'justify-content' => 'center',
+                'gap' => '8px',
+                'flex-wrap' => 'nowrap',
+            ],
+        ];
+        $column = $this->addColumnInline($name, $label, [
+            $this->inlineTpl('<span style="font-size:12px;white-space:nowrap;font-family:monospace;">${' . $name . '}</span>'),
+            $this->inlineCopy($content, [
+                'text' => $text,
+                'class' => 'text-primary',
+                'style' => [
+                    'font-size' => '12px',
+                    'white-space' => 'nowrap',
+                    'margin-left' => '8px',
+                ],
+            ]),
+        ], $option, $wrapper);
+        return $column->align('center')->textOverflow('default');
+    }
+
+    /**
+     * 添加映射标签内联列（单 type=mapping 组件）
+     * @param string $name 列键名
+     * @param string $label 列标题
+     * @param array $map 映射表
+     * @param callable|array $option 列配置
+     * @param array $wrapper 单元格容器配置
+     * @return TableColumn
+     */
+    public function addColumnInlineMapping(string $name, string $label, array $map, callable|array $option = [], array $wrapper = []): TableColumn
+    {
+        return $this->addColumnInline($name, $label, [$this->inlineMapping($name, $map)], $option, $wrapper);
+    }
+
+    /**
+     * 添加弹窗内联列（单 type=dialog 组件）
+     * 默认只读弹窗（隐藏底部按钮、标题取列标题、大尺寸），外部最少只需传 name / label / url
+     * @param string $name 列键名
+     * @param string $label 列标题
+     * @param string $url 弹窗接口地址
+     * @param string $text 入口文字，默认「查看」
+     * @param array $dialog 弹窗配置（title / size / cancel_actions 等）
+     * @param callable|array $option 列配置
+     * @param array $wrapper 单元格容器配置
+     * @return TableColumn
+     */
+    public function addColumnInlineDialog(string $name, string $label, string $url, string $text = '查看', array $dialog = [], callable|array $option = [], array $wrapper = []): TableColumn
+    {
+        $wrapper = $wrapper ?: [
+            'style' => [
+                'display' => 'flex',
+                'align-items' => 'center',
+                'justify-content' => 'center',
+                'flex-wrap' => 'nowrap',
+            ],
+        ];
+        $dialogOption = array_merge([
+            'field' => $name,
+            'text' => $text,
+            'title' => $label,
+            'size' => 'lg',
+            'cancel_actions' => true,
+        ], $dialog);
+        return $this->addColumnInline($name, $label, [
+            $this->inlineDialog($url, $dialogOption),
+        ], $option, $wrapper)->align('center');
+    }
+
+    /**
+     * 添加单页跳转内联列（单 type=link 组件）
+     * @param string $name 列键名
+     * @param string $label 列标题
+     * @param string $url 跳转地址，为空时取当前字段值
+     * @param callable|array $option 列配置
+     * @param array $wrapper 单元格容器配置
+     * @return TableColumn
+     */
+    public function addColumnInlineLink(string $name, string $label, string $url = '', callable|array $option = [], array $wrapper = []): TableColumn
+    {
+        $url = trim($url) !== '' ? $url : '${' . $name . '}';
+        $wrapper = $wrapper ?: [
+            'style' => [
+                'display' => 'flex',
+                'align-items' => 'center',
+                'justify-content' => 'center',
+                'flex-wrap' => 'nowrap',
+            ],
+        ];
+        return $this->addColumnInline($name, $label, [$this->inlineLink($url)], $option, $wrapper)->align('center');
+    }
+
+    /**
+     * 添加请求内联列（单 type=ajax 组件）
+     * @param string $name 列键名
+     * @param string $label 列标题
+     * @param string $url 接口地址
+     * @param string $text 入口文字，默认「操作」
+     * @param callable|array $option 列配置
+     * @param array $wrapper 单元格容器配置
+     * @return TableColumn
+     */
+    public function addColumnInlineAjax(string $name, string $label, string $url, string $text = '操作', callable|array $option = [], array $wrapper = []): TableColumn
+    {
+        $wrapper = $wrapper ?: [
+            'style' => [
+                'display' => 'flex',
+                'align-items' => 'center',
+                'justify-content' => 'center',
+                'flex-wrap' => 'nowrap',
+            ],
+        ];
+        return $this->addColumnInline($name, $label, [$this->inlineAjax($url, ['text' => $text])], $option, $wrapper)->align('center');
+    }
+
+    /**
+     * 添加新页跳转内联列（单 type=url 组件）
+     * @param string $name 列键名
+     * @param string $label 列标题
+     * @param string $url 跳转地址
+     * @param string $text 入口文字，默认「打开」
+     * @param callable|array $option 列配置
+     * @param array $wrapper 单元格容器配置
+     * @return TableColumn
+     */
+    public function addColumnInlineUrl(string $name, string $label, string $url, string $text = '打开', callable|array $option = [], array $wrapper = []): TableColumn
+    {
+        $wrapper = $wrapper ?: [
+            'style' => [
+                'display' => 'flex',
+                'align-items' => 'center',
+                'justify-content' => 'center',
+                'flex-wrap' => 'nowrap',
+            ],
+        ];
+        return $this->addColumnInline($name, $label, [$this->inlineUrl($url, ['text' => $text])], $option, $wrapper)->align('center');
+    }
+
+    /**
+     * 添加自定义组件内联列（单 type=component 组件）
+     * @param string $name 列键名
+     * @param string $label 列标题
+     * @param mixed $component 渲染器组件实例
+     * @param callable|array $option 列配置
+     * @param array $wrapper 单元格容器配置
+     * @return TableColumn
+     */
+    public function addColumnInlineComponent(string $name, string $label, mixed $component, callable|array $option = [], array $wrapper = []): TableColumn
+    {
+        return $this->addColumnInline($name, $label, [$this->inlineComponent($component)], $option, $wrapper);
+    }
+
+    /**
+     * 构造模板内联项（type=tpl）
+     * @param string $tpl 模板内容，支持 ${field} 表达式
+     * @param array $option 其它项配置（如 style / class）
+     * @return array
+     */
+    public function inlineTpl(string $tpl, array $option = []): array
+    {
+        return array_merge($option, [
+            'type' => 'tpl',
+            'tpl' => $tpl,
+        ]);
+    }
+
+    /**
+     * 构造映射标签内联项（type=mapping）
+     * @param string $field 映射取值字段
+     * @param array $map 映射表（键 => 展示内容）
+     * @param array $option 其它项配置
+     * @return array
+     */
+    public function inlineMapping(string $field, array $map, array $option = []): array
+    {
+        return array_merge($option, [
+            'type' => 'mapping',
+            'field' => $field,
+            'map' => $map,
+        ]);
+    }
+
+    /**
+     * 构造复制内联项（type=copy）
+     * @param string $content 复制内容，支持 ${field} 表达式
+     * @param array $option 其它项配置（如 text / class / style）
+     * @return array
+     */
+    public function inlineCopy(string $content, array $option = []): array
+    {
+        return array_merge($option, [
+            'type' => 'copy',
+            'content' => $content,
+        ]);
+    }
+
+    /**
+     * 构造单页跳转内联项（type=link）
+     * @param string $url 跳转地址，支持 ${field} 表达式
+     * @param array $option 其它项配置（如 field / text / back / style）
+     * @return array
+     */
+    public function inlineLink(string $url = '', array $option = []): array
+    {
+        return array_merge($option, [
+            'type' => 'link',
+            'url' => $url,
+        ]);
+    }
+
+    /**
+     * 构造弹窗内联项（type=dialog）
+     * @param string $url 弹窗接口地址，支持 ${field} 表达式
+     * @param array $option 其它项配置（如 text / title / size / cancel_actions / style）
+     * @return array
+     */
+    public function inlineDialog(string $url, array $option = []): array
+    {
+        return array_merge($option, [
+            'type' => 'dialog',
+            'url' => $url,
+        ]);
+    }
+
+    /**
+     * 构造请求内联项（type=ajax）
+     * @param string $url 接口地址
+     * @param array $option 其它项配置（如 text / confirm / title / style）
+     * @return array
+     */
+    public function inlineAjax(string $url, array $option = []): array
+    {
+        return array_merge($option, [
+            'type' => 'ajax',
+            'url' => $url,
+        ]);
+    }
+
+    /**
+     * 构造新页跳转内联项（type=url）
+     * @param string $url 跳转地址
+     * @param array $option 其它项配置（如 text / blank / style）
+     * @return array
+     */
+    public function inlineUrl(string $url, array $option = []): array
+    {
+        return array_merge($option, [
+            'type' => 'url',
+            'url' => $url,
+        ]);
+    }
+
+    /**
+     * 构造自定义组件内联项（type=component）
+     * @param mixed $component 渲染器组件实例
+     * @return array
+     */
+    public function inlineComponent(mixed $component): array
+    {
+        return [
+            'type' => 'component',
+            'component' => $component,
+        ];
+    }
+
+    /**
      * 构建单元格内的单个内容
      * @param array $item 内容配置
      * @return mixed
@@ -110,6 +408,13 @@ trait InlineColumn
             }
             return $mapping;
         }
+        // 弹窗 / 请求 / 跳转操作需具备对应接口权限，无权限时不渲染该入口
+        if (in_array($type, ['dialog', 'ajax', 'url'], true)) {
+            $url = (string) ($item['url'] ?? '');
+            if ($url !== '' && !$this->hasApiPermission($url)) {
+                return null;
+            }
+        }
         $body = [$this->inlineTextTpl($item, $type)];
         switch ($type) {
             case 'dialog':
@@ -128,6 +433,17 @@ trait InlineColumn
                 if (!empty($item['cancel_actions'])) {
                     $action->cancelActions();
                 }
+                $action->body($body);
+                return $this->applyInlineActionOption($action, $item);
+            case 'copy':
+                $action = new CopyAction();
+                $action->level('link');
+                $content = trim((string) ($item['content'] ?? ''));
+                if ($content === '') {
+                    $copyField = trim((string) ($item['field'] ?? ''));
+                    $content = $copyField !== '' ? '${' . $copyField . '}' : '';
+                }
+                $action->content($content);
                 $action->body($body);
                 return $this->applyInlineActionOption($action, $item);
             case 'ajax':

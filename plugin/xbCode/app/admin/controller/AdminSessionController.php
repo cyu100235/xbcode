@@ -39,6 +39,13 @@ class AdminSessionController extends BaseController
     {
         if ($request->get('_act')) {
             $builder = XbCrud::make();
+            // 在线令牌列表实时刷新：每 3 秒静默拉取，弹窗打开期间暂停
+            $builder->useCRUD()->interval(3000)->silentPolling(true)->stopAutoRefreshWhenModalIsOpen(true);
+            // 表格顶部自动刷新说明：复用头部提示 Vue 组件渲染
+            $builder->addHeaderPrompt('本页表格数据每 3 秒自动刷新，打开弹窗期间暂停刷新。')
+                ->title('温馨提示')
+                ->type('info')
+                ->showIcon(true);
             $builder->addHeaderConfirm('全部踢出', Url::make('kickAll'), [
                 'title' => '全部踢出',
                 'content' => '确定要踢出全部在线管理员吗？此操作不可恢复！',

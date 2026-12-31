@@ -10,6 +10,7 @@
 namespace plugin\xbCode\builder\Renders\crud\layouts;
 
 use plugin\xbCode\builder\Renders\crud\ColumnUtil;
+use plugin\xbCode\builder\Renders\crud\PermissionUtil;
 use plugin\xbCode\builder\Renders\crud\column\TplColumn;
 use plugin\xbCode\builder\Renders\crud\column\TagColumn;
 use plugin\xbCode\builder\Renders\crud\column\MapColumn;
@@ -57,6 +58,7 @@ trait CrudLayout
     use CopyColumn;
     use HtmlColumn;
     use ColumnUtil;
+    use PermissionUtil;
     use DateColumn;
     use IconColumn;
     use CardColumn;

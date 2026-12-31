@@ -893,4 +893,12 @@ return [
     '打开方式' => 'Cách mở',
     '当前页面' => 'Trang hiện tại',
     '新窗口' => 'Cửa sổ mới',
+    '自定义' => 'Tùy chỉnh',
+    '卡片背景图' => 'Ảnh nền thẻ',
+    '可选，作为卡片整体背景铺满展示，建议尺寸：520*400 像素，支持jpg、jpeg、png格式' => 'Tùy chọn, hiển thị làm nền toàn bộ thẻ; kích thước đề xuất: 520*400 pixel; hỗ trợ jpg, jpeg, png',
+    '跳转地址仅支持站内路径或 http(s) 链接' => 'URL liên kết chỉ hỗ trợ đường dẫn nội bộ hoặc liên kết http(s)',
+    '弹窗打开' => 'Mở trong cửa sổ bật lên',
+    '弹窗组件接口' => 'Giao diện thành phần cửa sổ bật lên',
+    '打开方式为「弹窗打开」时生效，填写后端返回 Vue 组件的接口地址' => 'Áp dụng khi chọn "Mở trong cửa sổ bật lên"; nhập URL API phía máy chủ trả về thành phần Vue',
+    '弹窗接口仅支持站内路径或 http(s) 链接' => 'API cửa sổ bật lên chỉ hỗ trợ đường dẫn nội bộ hoặc liên kết http(s)',
 ];

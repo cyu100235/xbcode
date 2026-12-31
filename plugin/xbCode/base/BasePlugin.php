@@ -129,14 +129,17 @@ abstract class BasePlugin
     /**
      * 安装前置
      * @param string $version 版本名称
+     * @param bool $syncComposer 是否同步 Composer 依赖
      * @return void
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    public function installBefore(string $version)
+    public function installBefore(string $version, bool $syncComposer = true)
     {
         // 检测依赖是否安装及版本是否一致，未安装或版本不一致时自动安装
-        Composer::install($this->name);
+        if ($syncComposer) {
+            Composer::install($this->name);
+        }
         try {
             // 检查插件是否安装
             Packages::plugins($this->name);

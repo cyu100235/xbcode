@@ -15,6 +15,7 @@ use plugin\xbCode\api\ConfigApi;
 use plugin\xbCode\api\ConfigView;
 use plugin\xbCode\api\PluginsApi;
 use plugin\xbUpload\api\EngineApi;
+use plugin\xbUpload\event\EngineEvent;
 use plugin\xbUpload\enum\UseStateEnum;
 use plugin\xbCode\builder\Renders\XbCrud;
 use plugin\xbCode\builder\Renders\XbForm;
@@ -115,9 +116,26 @@ class EngineController extends XbController
         if (!PluginsApi::make()->hasEnabled($model['plugin'])) {
             return $this->fail('插件未启用，请先启用插件');
         }
+        $adminId = (int) (request()->uid ?? 0);
+        // 切换默认引擎前事件
+        EngineEvent::dispatch(EngineEvent::BEFORE_STATE, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'name' => $name,
+            'before' => ['active' => $active],
+            'data' => ['active' => $name],
+        ]);
         // 保存选中配置
         ConfigApi::make('upload')->set([
             'active' => $name,
+        ]);
+        // 切换默认引擎后事件
+        EngineEvent::dispatch(EngineEvent::AFTER_STATE, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'name' => $name,
+            'before' => ['active' => $active],
+            'after' => ['active' => $name],
         ]);
         // 返回数据
         return $this->success('保存成功');
@@ -174,8 +192,26 @@ class EngineController extends XbController
             }
             // 设置默认引擎
             if ($state === '20') {
+                $adminId = (int) (request()->uid ?? 0);
+                $oldActive = ConfigApi::make($path)->get('active', '');
+                // 切换默认引擎前事件
+                EngineEvent::dispatch(EngineEvent::BEFORE_STATE, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $model['id'],
+                    'name' => $name,
+                    'before' => ['active' => $oldActive],
+                    'data' => ['active' => $name],
+                ]);
                 ConfigApi::make($path)->set([
                     "active" => $name,
+                ]);
+                // 切换默认引擎后事件
+                EngineEvent::dispatch(EngineEvent::AFTER_STATE, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $model['id'],
+                    'name' => $name,
+                    'before' => ['active' => $oldActive],
+                    'after' => ['active' => $name],
                 ]);
             }
             $data = [

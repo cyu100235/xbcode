@@ -46,23 +46,19 @@ trait LinkDialogColumn
         if ($field === '') {
             $field = $name;
         }
-        $link = [
-            'type' => 'link',
+        $link = $this->inlineLink((string) ($config['url'] ?? ''), [
             'field' => $field,
-            'url' => (string) ($config['url'] ?? ''),
             'back' => (bool) ($config['back'] ?? true),
-        ];
+        ]);
         $text = trim((string) ($config['text'] ?? ''));
         if ($text !== '') {
             $link['text'] = $text;
         }
-        $dialog = [
-            'type' => 'dialog',
+        $dialog = $this->inlineDialog((string) ($config['dialog_url'] ?? ''), [
             'text' => (string) ($config['dialog_text'] ?? '调整'),
-            'url' => (string) ($config['dialog_url'] ?? ''),
             'title' => (string) ($config['dialog_title'] ?? ''),
             'style' => $config['dialog_style'] ?? ['font-size' => '12px', 'margin-left' => '8px'],
-        ];
+        ]);
         return $this->addColumnInline($name, $label, [$link, $dialog], $option);
     }
 }

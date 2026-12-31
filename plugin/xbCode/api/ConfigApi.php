@@ -12,6 +12,7 @@ namespace plugin\xbCode\api;
 use Exception;
 use support\think\Cache;
 use plugin\xbUpload\api\Files;
+use plugin\xbCode\event\ConfigEvent;
 use plugin\xbCode\app\model\Config;
 
 /**
@@ -336,8 +337,42 @@ class ConfigApi
                 'name' => $field,
                 'value' => $value,
             ];
+            $adminId = (int) (request()?->uid ?? 0);
+            $isNew = !$model->getKey();
+            $before = $isNew ? [] : $model->toArray();
+            if ($isNew) {
+                // 新增前事件
+                ConfigEvent::dispatch(ConfigEvent::BEFORE_ADD, [
+                    'admin_id' => $adminId,
+                    'data' => $configData,
+                ]);
+            } else {
+                // 修改前事件
+                ConfigEvent::dispatch(ConfigEvent::BEFORE_EDIT, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $model['id'],
+                    'before' => $before,
+                    'data' => $configData,
+                ]);
+            }
             if (!$model->save($configData)) {
                 throw new Exception('配置保存失败');
+            }
+            if ($isNew) {
+                // 新增后事件
+                ConfigEvent::dispatch(ConfigEvent::AFTER_ADD, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $model['id'],
+                    'data' => $model->toArray(),
+                ]);
+            } else {
+                // 修改后事件
+                ConfigEvent::dispatch(ConfigEvent::AFTER_EDIT, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $model['id'],
+                    'before' => $before,
+                    'after' => $model->toArray(),
+                ]);
             }
         }
         $this->getCache(true);
@@ -397,7 +432,19 @@ class ConfigApi
         if ($name) {
             $where['name'] = $name;
         }
+        $rows = Config::where($where)->select()->toArray();
+        $adminId = (int) (request()?->uid ?? 0);
+        // 删除前事件
+        ConfigEvent::dispatch(ConfigEvent::BEFORE_DEL, [
+            'admin_id' => $adminId,
+            'data' => $rows,
+        ]);
         Config::where($where)->delete();
+        // 删除后事件
+        ConfigEvent::dispatch(ConfigEvent::AFTER_DEL, [
+            'admin_id' => $adminId,
+            'data' => $rows,
+        ]);
         $this->getCache(true);
     }
 }

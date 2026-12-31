@@ -11,6 +11,7 @@ namespace plugin\xbCode\app\admin\controller;
 
 use support\Request;
 use plugin\xbCode\api\Url;
+use plugin\xbCode\event\AdminEvent;
 use plugin\xbCode\app\model\Admin;
 use plugin\xbCode\utils\PasswdUtil;
 use plugin\xbCode\app\model\AdminRole;
@@ -82,10 +83,23 @@ class AdminController extends BaseController
             // 数据验证
             xbValidate(AdminValidate::class, $post, 'add');
 
+            // 新增前事件
+            AdminEvent::dispatch(AdminEvent::BEFORE_ADD, [
+                'admin_id' => (int) $adminId,
+                'data' => $post,
+            ]);
+
             $model = new Admin;
             if (!$model->save($post)) {
                 return $this->fail('保存失败');
             }
+
+            // 新增后事件
+            AdminEvent::dispatch(AdminEvent::AFTER_ADD, [
+                'admin_id' => (int) $adminId,
+                'id' => (int) $model['id'],
+                'data' => $model->toArray(),
+            ]);
             return $this->success('保存成功');
         }
         $builder = $this->formView();
@@ -117,9 +131,26 @@ class AdminController extends BaseController
                 unset($post['password']);
             }
 
+            $before = $model->toArray();
+            // 修改前事件
+            AdminEvent::dispatch(AdminEvent::BEFORE_EDIT, [
+                'admin_id' => (int) $request->uid,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'data' => $post,
+            ]);
+
             if (!$model->save($post)) {
                 return $this->fail('保存失败');
             }
+
+            // 修改后事件
+            AdminEvent::dispatch(AdminEvent::AFTER_EDIT, [
+                'admin_id' => (int) $request->uid,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'after' => $model->toArray(),
+            ]);
             return $this->success('保存成功');
         }
         $formData = $model->toArray();
@@ -148,10 +179,23 @@ class AdminController extends BaseController
         if ($model['is_system'] == '20') {
             return $this->fail('无法删除系统管理员');
         }
+        $before = $model->toArray();
+        // 删除前事件
+        AdminEvent::dispatch(AdminEvent::BEFORE_DEL, [
+            'admin_id' => (int) $request->uid,
+            'id' => (int) $model['id'],
+            'before' => $before,
+        ]);
         // 执行删除
         if (!$model->delete()) {
             return $this->fail('删除失败');
         }
+        // 删除后事件
+        AdminEvent::dispatch(AdminEvent::AFTER_DEL, [
+            'admin_id' => (int) $request->uid,
+            'id' => (int) $model['id'],
+            'before' => $before,
+        ]);
         return $this->success('删除成功');
     }
 
@@ -189,9 +233,24 @@ class AdminController extends BaseController
                 }
                 $data['password'] = $post['newpassword'];
             }
+            $before = $model->toArray();
+            // 修改个人资料前事件
+            AdminEvent::dispatch(AdminEvent::BEFORE_PROFILE, [
+                'admin_id' => (int) $adminId,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'data' => $data,
+            ]);
             if (!$model->save($data)) {
                 return $this->fail('个人资料修改失败');
             }
+            // 修改个人资料后事件
+            AdminEvent::dispatch(AdminEvent::AFTER_PROFILE, [
+                'admin_id' => (int) $adminId,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'after' => $model->toArray(),
+            ]);
             return $this->success('个人资料修改成功');
         }
         $formData = $model->toArray();

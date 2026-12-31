@@ -5,6 +5,7 @@ APP_DEBUG = false
 ADMIN_URL = backend
 
 # 数据库配置
+DB_TYPE = {DB_TYPE}
 DB_HOST = {HOSTNAME}
 DB_NAME = {DATABASE}
 DB_USER = {USERNAME}

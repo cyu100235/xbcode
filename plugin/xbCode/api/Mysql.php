@@ -29,11 +29,18 @@ class Mysql
     {
         // 获取数据库配置
         $thinkorm = config('think-orm', []);
-        // 合并数据库配置至thinkorm
-        $database = $thinkorm['connections']['mysql'];
+        // 指定配置时按驱动类型落到对应连接名；未指定时使用当前默认连接
+        $name = strtolower((string) ($config['type'] ?? '')) === 'sqlite' ? 'sqlite' : 'mysql';
+        if (empty($config)) {
+            $name = $thinkorm['default'] ?? 'mysql';
+        }
+        // 合并数据库配置至对应连接（sqlite 等独立连接不继承 mysql 的网络/账号字段）
+        $connections = $thinkorm['connections'] ?? [];
+        $database = $connections[$name] ?? [];
         $mergeConfig = array_merge($database, $config);
-        $thinkorm['connections']['mysql'] = $mergeConfig;
-        $thinkorm['connections']['plugin.xbCode.mysql'] = $mergeConfig;
+        $thinkorm['default'] = $name;
+        $thinkorm['connections'][$name] = $mergeConfig;
+        $thinkorm['connections']["plugin.xbCode.{$name}"] = $mergeConfig;
         return $thinkorm;
     }
 
@@ -47,10 +54,55 @@ class Mysql
     {
         $config = self::getConfig();
         if(empty($name)){
-            $name = $config['connections']['default'] ?? 'mysql';
+            $name = $config['default'] ?? 'mysql';
         }
         $config = $config['connections'][$name] ?? [];
         return $config;
+    }
+
+    /**
+     * 当前连接是否为 SQLite
+     * @return bool
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function isSqlite(): bool
+    {
+        try {
+            $config = Db::getConfig();
+            $default = $config['default'] ?? 'mysql';
+            $type = $config['connections'][$default]['type'] ?? '';
+            if ($type !== '') {
+                return strtolower((string) $type) === 'sqlite';
+            }
+        } catch (\Throwable $th) {
+            // 忽略未初始化时的异常，回退读取环境变量
+        }
+        $driver = strtolower(trim((string) env('DB_TYPE', 'mysql')));
+        return $driver === 'sqlite';
+    }
+
+    /**
+     * 获取当前连接的表前缀（优先取运行中的连接配置）
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function currentPrefix(): string
+    {
+        try {
+            $config = Db::getConfig();
+            $default = $config['default'] ?? 'mysql';
+            $prefix = $config['connections'][$default]['prefix'] ?? null;
+            if (is_string($prefix)) {
+                return $prefix;
+            }
+        } catch (\Throwable $th) {
+            // 忽略未初始化时的异常，回退读取配置文件
+        }
+        $config = static::getConfig();
+        $default = $config['default'] ?? 'mysql';
+        return (string) ($config['connections'][$default]['prefix'] ?? '');
     }
 
     /**
@@ -109,6 +161,13 @@ class Mysql
      */
     public static function getTableNames()
     {
+        if (static::isSqlite()) {
+            // 复用 think-orm SQLite 驱动提供的 getTables()，过滤掉 sqlite_ 内部表
+            $tables = Db::connect()->getTables();
+            return array_values(array_filter($tables, function ($item) {
+                return !str_starts_with((string) $item, 'sqlite_');
+            }));
+        }
         $result = Db::query('SELECT TABLE_NAME as table_name FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE()');
         return array_column($result, 'table_name');
     }
@@ -124,10 +183,8 @@ class Mysql
     {
         // 获取所有表名
         $tableNames = self::getTableNames();
-        // 获取数据库配置
-        $config = static::getConfig();
         // 获取数据库表前缀
-        $prefix = $config['connections']['mysql']['prefix'] ?? '';
+        $prefix = static::currentPrefix();
         $tableNames = array_map(function ($item) use ($prefix) {
             $item = str_replace($prefix, '', $item);
             $item = strtolower($item);
@@ -151,6 +208,18 @@ class Mysql
      */
     public static function getTable(string $name)
     {
+        if (static::isSqlite()) {
+            if (!in_array($name, static::getTableNames(), true)) {
+                throw new Exception("数据表不存在：{$name}");
+            }
+            return [
+                'TABLE_NAME' => $name,
+                'CREATE_TIME' => '',
+                'TABLE_COMMENT' => '',
+                'ENGINE' => 'sqlite',
+                'TABLE_COLLATION' => '',
+            ];
+        }
         // 获取表结构
         $result = Db::query("SELECT * FROM INFORMATION_SCHEMA.`TABLES` WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{$name}';");
         if (!$result) {
@@ -168,6 +237,30 @@ class Mysql
      */
     public static function getColumns(string $name)
     {
+        if (static::isSqlite()) {
+            // 复用 think-orm SQLite 驱动提供的 getFields()（内部通过 PRAGMA table_info 读取）
+            $fields = Db::connect()->getFields($name);
+            $columns = array_map(function ($item) {
+                // 驱动返回的 type 形如 VARCHAR(50)、INTEGER、DECIMAL(10,2)
+                $typeRaw = strtolower(trim((string) ($item['type'] ?? '')));
+                $type = trim((string) preg_replace('/\(.*$/s', '', $typeRaw));
+                $length = null;
+                if (preg_match('/\((\d+)(?:,\s*(\d+))?\)/', $typeRaw, $m)) {
+                    $length = isset($m[2]) && $m[2] !== '' ? "{$m[1]},{$m[2]}" : $m[1];
+                }
+                return [
+                    'name' => $item['name'],
+                    'type' => $type,
+                    'length' => $length,
+                    'enum_values' => null,
+                    'comment' => '',
+                    'default' => $item['default'] ?? null,
+                    'is_null' => empty($item['notnull']),
+                    'is_auto' => !empty($item['autoinc']) && $type === 'integer',
+                ];
+            }, $fields);
+            return array_values($columns);
+        }
         $result = Db::query("SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{$name}';");
         $result = array_map(function ($item) {
             // 获取字段长度
@@ -215,6 +308,10 @@ class Mysql
      */
     public static function getColumnName(string $tableName)
     {
+        if (static::isSqlite()) {
+            // 复用 think-orm SQLite 驱动提供的 getFields()
+            return array_map('strval', array_keys(Db::connect()->getFields($tableName)));
+        }
         $result = Db::query("SELECT COLUMN_NAME as column_name FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{$tableName}';");
         return array_column($result, 'column_name');
     }
@@ -274,7 +371,7 @@ class Mysql
             throw new Exception('SQL文件不存在');
         }
         // 获取表前缀
-        $prefix = static::getConfig()['connections']['mysql']['prefix'] ?? '';
+        $prefix = static::currentPrefix();
         $oldPrefix = array_map(function ($item) {
             return str_contains("`", $item) ? $item : "`{$item}";
         }, $oldPrefix);
@@ -288,10 +385,12 @@ class Mysql
             // 替换表前缀
             $value = str_replace($oldPrefix, "`{$prefix}", $value);
             // 表名称
-            $tableName = preg_replace('/^CREATE TABLE `?([a-zA-Z0-9_]+)`?.*/', '$1', $value);
-            $tableName = trim($tableName);
+            $tableName = preg_replace('/^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([a-zA-Z0-9_]+)`?.*/i', '$1', $value);
+            $tableName = trim((string) $tableName);
             // 匹配表名
-            $data[] = $tableName;
+            if ($tableName !== '' && !str_contains($tableName, ' ')) {
+                $data[] = $tableName;
+            }
         }
         return $data;
     }
@@ -342,7 +441,9 @@ class Mysql
             throw new Exception('sql文件不存在');
         }
         // 获取数据库表前缀
-        $prefix = $prefix ?: static::getConfig()['connections']['mysql']['prefix'] ?? '';
+        $prefix = $prefix ?: static::currentPrefix();
+        // 是否 SQLite 连接：需要先把 MySQL 语法转换为 SQLite 语法
+        $isSqlite = static::isSqlite();
 
         // 处理旧的表前缀
         if ($oldPrefix && is_array($oldPrefix)) {
@@ -375,11 +476,35 @@ class Mysql
             // 如果语句以分号结尾，执行SQL语句
             if (substr(trim($line), -1) === ';') {
                 $tmp = str_replace($oldPrefix, "`{$prefix}", $tmp);
-                $tmp = str_replace('INSERT INTO ', 'INSERT IGNORE INTO ', $tmp);
-                Db::execute($tmp);
+                if ($isSqlite) {
+                    foreach (SqliteSql::convert($tmp) as $statement) {
+                        Db::execute($statement);
+                    }
+                } else {
+                    $tmp = str_replace('INSERT INTO ', 'INSERT IGNORE INTO ', $tmp);
+                    Db::execute($tmp);
+                }
                 $tmp = '';
             }
         }
+    }
+
+    /**
+     * 获取建表 SQL
+     * @param string $tableName 完整表名
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected static function getCreateTableSql(string $tableName): string
+    {
+        if (static::isSqlite()) {
+            $safe = str_replace("'", "''", $tableName);
+            $result = Db::query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = '{$safe}'");
+            return (string) ($result[0]['sql'] ?? '');
+        }
+        $showTableInfo = Db::query("SHOW CREATE TABLE {$tableName}");
+        return (string) ($showTableInfo[0]['Create Table'] ?? '');
     }
 
     /**
@@ -395,8 +520,7 @@ class Mysql
         $content = '';
         $content .= "-- 表结构：`{$tableName}`\n";
         // 获取表结构
-        $showTableInfo = Db::query("SHOW CREATE TABLE {$tableName}");
-        $sqlInfo = $showTableInfo[0]['Create Table'] ?? '';
+        $sqlInfo = static::getCreateTableSql($tableName);
         $content .= $sqlInfo . ";\n";
         // 是否导出表数据
         if ($withData) {
@@ -432,10 +556,8 @@ class Mysql
      */
     public static function exportSql(string $file, bool $withData = true, array $tables = [])
     {
-        // 获取所有表名显示列名为table_name
-        $result = Db::query('SELECT TABLE_NAME as table_name FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE()');
         // 获取所有表名
-        $allTables = array_column($result, 'table_name');
+        $allTables = static::getTableNames();
         // 打开输出文件
         $outputFile = fopen($file, 'w');
 
@@ -448,8 +570,7 @@ class Mysql
             // 导出表结构
             fwrite($outputFile, "-- 表结构：$tableName\n");
             // 获取表结构
-            $showTableInfo = Db::query("SHOW CREATE TABLE {$tableName}");
-            $sqlInfo = $showTableInfo[0]['Create Table'] ?? '';
+            $sqlInfo = static::getCreateTableSql($tableName);
             fwrite($outputFile, $sqlInfo . ";\n");
 
             if ($withData) {
@@ -483,10 +604,8 @@ class Mysql
      */
     public static function exportData(string $file, array $tables = [])
     {
-        // 获取所有表名显示列名为table_name
-        $result = Db::query('SELECT TABLE_NAME as table_name FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE()');
         // 获取所有表名
-        $allTables = array_column($result, 'table_name');
+        $allTables = static::getTableNames();
         // 打开输出文件
         $outputFile = fopen($file, 'w');
 

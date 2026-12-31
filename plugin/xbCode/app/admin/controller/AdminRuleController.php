@@ -17,6 +17,7 @@ use plugin\xbCode\utils\DataUtil;
 use plugin\xbCode\api\MenuOption;
 use plugin\xbCode\enum\MethodEnum;
 use plugin\xbCode\api\MenuChecked;
+use plugin\xbCode\event\AdminRuleEvent;
 use plugin\xbCode\enum\MenuTypeEnum;
 use plugin\xbCode\app\model\AdminRule;
 use plugin\xbCode\builder\Renders\XbForm;
@@ -99,9 +100,25 @@ class AdminRuleController extends BaseController
         if (!$model) {
             return $this->fail('数据不存在');
         }
+        $adminId = (int) (request()->uid ?? 0);
+        $before = $model->toArray();
+        // 修改前事件
+        AdminRuleEvent::dispatch(AdminRuleEvent::BEFORE_EDIT, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'data' => $post,
+        ]);
         if (!$model->save($post)) {
             throw new Exception('修改失败');
         }
+        // 修改后事件
+        AdminRuleEvent::dispatch(AdminRuleEvent::AFTER_EDIT, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'after' => $model->toArray(),
+        ]);
         return $this->success('修改成功');
     }
 
@@ -123,10 +140,22 @@ class AdminRuleController extends BaseController
             // 附带参数
             $post['params'] = json_encode($post['params'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             // 保存数据
+            $adminId = (int) (request()->uid ?? 0);
             $model = new AdminRule;
+            // 新增前事件
+            AdminRuleEvent::dispatch(AdminRuleEvent::BEFORE_ADD, [
+                'admin_id' => $adminId,
+                'data' => $post,
+            ]);
             if (!$model->save($post)) {
                 throw new Exception('添加菜单失败');
             }
+            // 新增后事件
+            AdminRuleEvent::dispatch(AdminRuleEvent::AFTER_ADD, [
+                'admin_id' => $adminId,
+                'id' => (int) $model['id'],
+                'data' => $model->toArray(),
+            ]);
             // 返回结果
             return $this->success('添加成功');
         }
@@ -157,9 +186,25 @@ class AdminRuleController extends BaseController
             $post['pid'] = isset($post['pid']['value']) ? $post['pid']['value'] : $post['pid'];
             // 附带参数
             $post['params'] = json_encode($post['params'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $adminId = (int) (request()->uid ?? 0);
+            $before = $model->toArray();
+            // 修改前事件
+            AdminRuleEvent::dispatch(AdminRuleEvent::BEFORE_EDIT, [
+                'admin_id' => $adminId,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'data' => $post,
+            ]);
             if (!$model->save($post)) {
                 throw new Exception('编辑失败');
             }
+            // 修改后事件
+            AdminRuleEvent::dispatch(AdminRuleEvent::AFTER_EDIT, [
+                'admin_id' => $adminId,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'after' => $model->toArray(),
+            ]);
             // 返回结果
             return $this->success('修改成功');
         }
@@ -191,9 +236,23 @@ class AdminRuleController extends BaseController
         if ($model['is_system'] == '20') {
             return $this->fail('系统菜单，禁止操作');
         }
+        $adminId = (int) (request()->uid ?? 0);
+        $before = $model->toArray();
+        // 删除前事件
+        AdminRuleEvent::dispatch(AdminRuleEvent::BEFORE_DEL, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+        ]);
         if (!$model->delete()) {
             throw new Exception("ID:{$model['id']} 删除失败");
         }
+        // 删除后事件
+        AdminRuleEvent::dispatch(AdminRuleEvent::AFTER_DEL, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+        ]);
         // 返回数据
         return $this->success('删除成功');
     }

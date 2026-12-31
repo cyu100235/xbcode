@@ -1,0 +1,706 @@
+<style>
+  #xb-al-settings {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483647;
+    background: rgba(8, 20, 45, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Microsoft YaHei UI', 'Segoe UI', sans-serif;
+    color: #1f2d3d;
+    box-sizing: border-box;
+  }
+  #xb-al-settings * {
+    box-sizing: border-box;
+  }
+  #xb-al-settings .xb-card {
+    width: 730px;
+    max-width: 94vw;
+    height: 490px;
+    position: relative;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.38);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #xb-al-settings .xb-head {
+    height: 54px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    border-bottom: 1px solid #e8edf5;
+    flex: none;
+  }
+  #xb-al-settings .xb-title {
+    font-size: 16px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #xb-al-settings .xb-title i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--xb-accent);
+    display: inline-block;
+  }
+  #xb-al-settings .xb-x {
+    border: none;
+    background: transparent;
+    font-size: 22px;
+    line-height: 1;
+    color: #8090a8;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 8px;
+  }
+  #xb-al-settings .xb-x:hover {
+    background: #f1f5f9;
+    color: #1f2d3d;
+  }
+  #xb-al-settings .xb-main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+  #xb-al-settings .xb-nav {
+    width: 152px;
+    flex: none;
+    background: #f7f9fc;
+    border-right: 1px solid #e8edf5;
+    padding: 12px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  #xb-al-settings .xb-tab {
+    border: none;
+    background: transparent;
+    text-align: left;
+    padding: 11px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    color: #4b5b70;
+    cursor: pointer;
+    position: relative;
+    font-family: inherit;
+  }
+  #xb-al-settings .xb-tab:hover {
+    background: #eef3fa;
+  }
+  #xb-al-settings .xb-tab.active {
+    background: var(--xb-accent-soft);
+    color: var(--xb-accent-dark);
+    font-weight: 700;
+  }
+  #xb-al-settings .xb-tab.active:before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 9px;
+    bottom: 9px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--xb-accent);
+  }
+  #xb-al-settings .xb-pane-wrap {
+    flex: 1;
+    padding: 22px 26px;
+    overflow: auto;
+    min-width: 0;
+  }
+  #xb-al-settings .xb-pane {
+    display: none;
+  }
+  #xb-al-settings .xb-pane.active {
+    display: block;
+  }
+  #xb-al-settings h3 {
+    margin: 0 0 4px;
+    font-size: 16px;
+  }
+  #xb-al-settings .xb-desc {
+    font-size: 12px;
+    color: #7b8aa0;
+    line-height: 1.7;
+    margin-bottom: 16px;
+  }
+  #xb-al-settings .xb-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 16px;
+    border: 1px solid #e6ecf5;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    background: #fbfdff;
+  }
+  #xb-al-settings .xb-t {
+    font-size: 14px;
+    font-weight: 600;
+    color: #26344a;
+  }
+  #xb-al-settings .xb-sub {
+    font-size: 12px;
+    color: #8492a6;
+    margin-top: 3px;
+    line-height: 1.6;
+  }
+  #xb-al-settings .xb-sw {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    flex: none;
+    display: inline-block;
+  }
+  #xb-al-settings .xb-sw input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+  #xb-al-settings .xb-sw span {
+    position: absolute;
+    inset: 0;
+    border-radius: 24px;
+    background: #cbd5e1;
+    transition: 0.18s;
+    cursor: pointer;
+  }
+  #xb-al-settings .xb-sw span:after {
+    content: '';
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    top: 3px;
+    left: 3px;
+    transition: 0.18s;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  }
+  #xb-al-settings .xb-sw input:checked + span {
+    background: var(--xb-accent);
+  }
+  #xb-al-settings .xb-sw input:checked + span:after {
+    left: 23px;
+  }
+  #xb-al-settings .xb-sw input:disabled + span {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  #xb-al-settings .xb-sw input:disabled + span:after {
+    box-shadow: none;
+  }
+  #xb-al-settings .xb-field {
+    margin-bottom: 12px;
+    transition: 0.18s;
+  }
+  #xb-al-settings .xb-field label {
+    display: block;
+    font-size: 13px;
+    color: #3d4d63;
+    margin-bottom: 6px;
+  }
+  #xb-al-settings .xb-field input {
+    width: 100%;
+    height: 38px;
+    border: 1px solid #cbd6e4;
+    border-radius: 9px;
+    padding: 0 12px;
+    font-size: 14px;
+    outline: none;
+    background: #fff;
+  }
+  #xb-al-settings .xb-field input:focus {
+    border-color: var(--xb-accent);
+    box-shadow: 0 0 0 3px var(--xb-accent-soft);
+  }
+  #xb-al-settings .xb-select {
+    height: 36px;
+    min-width: 150px;
+    border: 1px solid #cbd6e4;
+    border-radius: 9px;
+    padding: 0 10px;
+    font-size: 13px;
+    color: #26344a;
+    background: #fff;
+    outline: none;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  #xb-al-settings .xb-select:focus {
+    border-color: var(--xb-accent);
+    box-shadow: 0 0 0 3px var(--xb-accent-soft);
+  }
+  #xb-al-settings .xb-select:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  #xb-al-settings .xb-fields.off {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  #xb-al-settings .xb-err {
+    font-size: 12px;
+    color: #dc2626;
+    min-height: 18px;
+    margin-top: 2px;
+  }
+  #xb-al-settings .xb-radio {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 14px 16px;
+    border: 1px solid #e2e9f3;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    cursor: pointer;
+    background: #fff;
+  }
+  #xb-al-settings .xb-radio input {
+    margin-top: 3px;
+    accent-color: var(--xb-accent);
+  }
+  #xb-al-settings .xb-check {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 14px 16px;
+    border: 1px solid #e2e9f3;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    cursor: pointer;
+    background: #fff;
+  }
+  #xb-al-settings .xb-check input {
+    margin-top: 3px;
+    width: 16px;
+    height: 16px;
+    flex: none;
+    accent-color: var(--xb-accent);
+    cursor: pointer;
+  }
+  #xb-al-settings .xb-check.frozen {
+    background: #f7f9fc;
+    cursor: not-allowed;
+  }
+  #xb-al-settings .xb-check.frozen input {
+    cursor: not-allowed;
+  }
+  #xb-al-settings .xb-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 10px 0 18px;
+  }
+  #xb-al-settings .xb-swatch {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 1px #cfd8e6;
+    cursor: pointer;
+    padding: 0;
+  }
+  #xb-al-settings .xb-swatch.sel {
+    box-shadow: 0 0 0 2px var(--xb-accent);
+  }
+  #xb-al-settings .xb-swatch[data-color='0f6ad6'] {
+    background: #0f6ad6;
+  }
+  #xb-al-settings .xb-swatch[data-color='0891b2'] {
+    background: #0891b2;
+  }
+  #xb-al-settings .xb-swatch[data-color='16a34a'] {
+    background: #16a34a;
+  }
+  #xb-al-settings .xb-swatch[data-color='0d9488'] {
+    background: #0d9488;
+  }
+  #xb-al-settings .xb-swatch[data-color='7c3aed'] {
+    background: #7c3aed;
+  }
+  #xb-al-settings .xb-swatch[data-color='db2777'] {
+    background: #db2777;
+  }
+  #xb-al-settings .xb-swatch[data-color='ea580c'] {
+    background: #ea580c;
+  }
+  #xb-al-settings .xb-swatch[data-color='dc2626'] {
+    background: #dc2626;
+  }
+  #xb-al-settings .xb-swatch[data-color='475569'] {
+    background: #475569;
+  }
+  #xb-al-settings .xb-color-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  #xb-al-settings .xb-color-row input[type='color'] {
+    width: 46px;
+    height: 36px;
+    border: 1px solid #cbd6e4;
+    border-radius: 8px;
+    padding: 2px;
+    background: #fff;
+    cursor: pointer;
+  }
+  #xb-al-settings .xb-color-row input[type='text'] {
+    width: 120px;
+    height: 36px;
+    border: 1px solid #cbd6e4;
+    border-radius: 8px;
+    padding: 0 10px;
+    font-size: 13px;
+    outline: none;
+    font-family: Consolas, monospace;
+  }
+  #xb-al-settings .xb-preview {
+    height: 54px;
+    border-radius: 12px;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 6px 16px rgba(15, 106, 214, 0.22);
+  }
+  #xb-al-settings .xb-about-item {
+    display: flex;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px dashed #e5ebf3;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  #xb-al-settings .xb-about-item .k {
+    width: 112px;
+    flex: none;
+    color: #7b8aa0;
+  }
+  #xb-al-settings .xb-about-item .v {
+    flex: 1;
+    color: #26344a;
+    word-break: break-all;
+  }
+  #xb-al-settings .xb-about-item a {
+    color: var(--xb-accent-dark);
+    text-decoration: none;
+  }
+  #xb-al-settings .xb-foot {
+    height: 60px;
+    flex: none;
+    border-top: 1px solid #e8edf5;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 0 20px;
+  }
+  #xb-al-settings .xb-btn {
+    height: 36px;
+    padding: 0 20px;
+    border-radius: 9px;
+    border: 1px solid #cbd6e4;
+    background: #fff;
+    color: #475569;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  #xb-al-settings .xb-btn.primary {
+    border: none;
+    background: linear-gradient(135deg, var(--xb-accent-dark), var(--xb-accent));
+    color: #fff;
+    font-weight: 700;
+  }
+  #xb-al-settings .xb-btn[disabled] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  #xb-al-settings #xb-s-doupdate {
+    display: none;
+  }
+  #xb-al-settings .xb-ver-info {
+    margin-bottom: 14px;
+  }
+  #xb-al-settings .xb-ver-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+  #xb-al-settings .xb-ver-actions .xb-sub {
+    flex: 1;
+    min-width: 180px;
+    margin-top: 0;
+  }
+  #xb-al-settings .xb-progress {
+    height: 6px;
+    border-radius: 6px;
+    background: #e2e9f3;
+    overflow: hidden;
+    margin-top: 10px;
+    display: none;
+  }
+  #xb-al-settings .xb-progress.on {
+    display: block;
+  }
+  #xb-al-settings .xb-progress i {
+    display: block;
+    width: 38%;
+    height: 100%;
+    border-radius: 6px;
+    background: var(--xb-accent);
+    animation: xb-up-slide 1.1s ease-in-out infinite;
+  }
+  #xb-al-settings .xb-progress.det i {
+    width: 0;
+    animation: none;
+    transition: width 0.2s ease;
+  }
+  #xb-al-settings .xb-confirm {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(244, 247, 252, 0.96);
+  }
+  #xb-al-settings .xb-confirm.on {
+    display: flex;
+  }
+  #xb-al-settings .xb-confirm-box {
+    width: 380px;
+    max-width: 88%;
+    background: #fff;
+    border: 1px solid #e2e9f3;
+    border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(15, 35, 70, 0.16);
+    padding: 20px;
+  }
+  #xb-al-settings .xb-confirm-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  #xb-al-settings .xb-confirm-text {
+    font-size: 13px;
+    color: #4b5b70;
+    line-height: 1.7;
+    margin-bottom: 16px;
+  }
+  #xb-al-settings .xb-confirm-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  @keyframes xb-up-slide {
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(270%);
+    }
+  }
+</style>
+<div class="xb-card">
+  <div class="xb-head">
+    <div class="xb-title"><i></i>应用设置</div>
+    <button class="xb-x" id="xb-s-close" type="button">×</button>
+  </div>
+  <div class="xb-main">
+    <div class="xb-nav">
+      <button class="xb-tab active" data-tab="basic" type="button">基本设置</button>
+      <button class="xb-tab" data-tab="auto" type="button">自动登录</button>
+      <button class="xb-tab" data-tab="notify" type="button">消息通知</button>
+      <button class="xb-tab" data-tab="theme" type="button">主题颜色</button>
+      <button class="xb-tab" data-tab="version" type="button">系统版本</button>
+      <button class="xb-tab" data-tab="about" type="button">关于我们</button>
+    </div>
+    <div class="xb-pane-wrap">
+      <section class="xb-pane active" data-pane="basic">
+        <h3>基本设置</h3>
+        <div class="xb-desc">控制应用随 Windows 登录自动启动。</div>
+        <div class="xb-row">
+          <div>
+            <div class="xb-t">开机自动启动</div>
+            <div class="xb-sub">登录 Windows 后自动启动本应用</div>
+          </div>
+          <label class="xb-sw"><input type="checkbox" id="xb-s-autostart" /><span></span></label>
+        </div>
+      </section>
+      <section class="xb-pane" data-pane="auto">
+        <h3>自动登录</h3>
+        <div class="xb-desc">
+          开启后启动应用将自动填写登录页账号密码并登录；登录页开启验证码时会自动填写验证码。用户主动退出登录时只填充账号、密码与验证码，不自动提交。
+        </div>
+        <div class="xb-row">
+          <div>
+            <div class="xb-t">启用自动登录</div>
+            <div class="xb-sub">关闭后启动应用不会自动提交登录</div>
+          </div>
+          <label class="xb-sw"><input type="checkbox" id="xb-s-autologin" /><span></span></label>
+        </div>
+        <div id="xb-s-login-fields">
+          <div class="xb-field">
+            <label>登录账号</label
+            ><input
+              type="password"
+              id="xb-s-user"
+              autocomplete="off"
+              placeholder="请输入自动登录账号"
+            />
+          </div>
+          <div class="xb-field">
+            <label>登录密码</label
+            ><input
+              type="password"
+              id="xb-s-pass"
+              autocomplete="new-password"
+              placeholder="请输入自动登录密码"
+            />
+          </div>
+          <div class="xb-sub">
+            账号与密码均以密码格式隐藏显示，保存在程序目录，仅用于本机自动登录。
+          </div>
+        </div>
+        <div class="xb-err" id="xb-s-autoerr"></div>
+      </section>
+      <section class="xb-pane" data-pane="notify">
+        <h3>消息通知</h3>
+        <div class="xb-desc">选择右上角待办事项提醒的展示方式</div>
+        <label class="xb-check frozen"
+          ><input type="checkbox" id="xb-s-notify-app" checked disabled />
+          <div>
+            <div class="xb-t">软件内通知</div>
+            <div class="xb-sub">在软件内弹出待办事项提醒（默认开启，不可关闭）</div>
+          </div></label
+        >
+        <label class="xb-check"
+          ><input type="checkbox" id="xb-s-notify-windows" />
+          <div>
+            <div class="xb-t">Windows 系统通知</div>
+            <div class="xb-sub">
+              右上角待办事项有消息通知时，一并通过 Windows 系统通知推送至系统级消息通知
+            </div>
+          </div></label
+        >
+      </section>
+      <section class="xb-pane" data-pane="theme">
+        <h3>主题颜色</h3>
+        <div class="xb-desc">支持多种预设主题色与自定义颜色，应用于窗口标题栏及设置界面。</div>
+        <div class="xb-swatches" id="xb-s-swatches">
+          <button type="button" class="xb-swatch" data-color="0f6ad6" title="经典蓝"></button>
+          <button type="button" class="xb-swatch" data-color="0891b2" title="湖水青"></button>
+          <button type="button" class="xb-swatch" data-color="16a34a" title="森林绿"></button>
+          <button type="button" class="xb-swatch" data-color="0d9488" title="松石绿"></button>
+          <button type="button" class="xb-swatch" data-color="7c3aed" title="罗兰紫"></button>
+          <button type="button" class="xb-swatch" data-color="db2777" title="樱花粉"></button>
+          <button type="button" class="xb-swatch" data-color="ea580c" title="活力橙"></button>
+          <button type="button" class="xb-swatch" data-color="dc2626" title="中国红"></button>
+          <button type="button" class="xb-swatch" data-color="475569" title="石墨灰"></button>
+        </div>
+        <div class="xb-color-row">
+          <input type="color" id="xb-s-theme-color" value="#0f6ad6" /><input
+            type="text"
+            id="xb-s-theme-hex"
+            value="#0f6ad6"
+            maxlength="7"
+            spellcheck="false"
+          /><span class="xb-sub">自定义主题色（HEX）</span>
+        </div>
+        <div class="xb-preview" id="xb-s-theme-preview"></div>
+      </section>
+      <section class="xb-pane" data-pane="version">
+        <h3>系统版本</h3>
+        <div class="xb-desc">
+          查看当前版本信息，检查并安装新版本（对接 xbAppVersion 在线更新）。
+        </div>
+        <div class="xb-row">
+          <div>
+            <div class="xb-t">允许自动更新</div>
+            <div class="xb-sub">开启后启动应用时自动检查新版本并提示更新</div>
+          </div>
+          <label class="xb-sw"><input type="checkbox" id="xb-s-autoupdate" /><span></span></label>
+        </div>
+        <div class="xb-row">
+          <div>
+            <div class="xb-t">自动检查更新间隔</div>
+            <div class="xb-sub">开启自动更新后，应用运行期间按该间隔定时检查新版本</div>
+          </div>
+          <select class="xb-select" id="xb-s-update-interval">
+            <option value="1">每 1 分钟</option>
+            <option value="10" selected>每 10 分钟</option>
+            <option value="30">每 30 分钟</option>
+            <option value="60">每 1 小时</option>
+            <option value="360">每 6 小时</option>
+            <option value="720">每 12 小时</option>
+            <option value="1440">每 24 小时</option>
+            <option value="10080">每 7 天</option>
+          </select>
+        </div>
+        <div class="xb-ver-info">
+          <div class="xb-about-item">
+            <div class="k">系统版本号</div>
+            <div class="v" id="xb-s-ver-version"></div>
+          </div>
+          <div class="xb-about-item">
+            <div class="k">软件名称</div>
+            <div class="v" id="xb-s-ver-name"></div>
+          </div>
+          <div class="xb-about-item">
+            <div class="k">在线更新地址</div>
+            <div class="v" id="xb-s-ver-base"></div>
+          </div>
+          <div class="xb-about-item">
+            <div class="k">组织名称</div>
+            <div class="v" id="xb-s-ver-aboutname"></div>
+          </div>
+          <div class="xb-about-item">
+            <div class="k">组织链接</div>
+            <div class="v" id="xb-s-ver-abouturl"></div>
+          </div>
+        </div>
+        <div class="xb-ver-actions">
+          <button class="xb-btn" id="xb-s-checkupdate" type="button">检查更新</button>
+          <button class="xb-btn primary xb-upd-action" id="xb-s-doupdate" type="button">
+            立即更新
+          </button>
+          <span class="xb-sub xb-upd-progress-text" id="xb-s-updprogtext">__UPDATESTATUS__</span>
+        </div>
+        <div class="xb-progress xb-upd-progress" id="xb-s-updbar"><i></i></div>
+      </section>
+      <section class="xb-pane" data-pane="about">
+        <h3>关于我们</h3>
+        <div class="xb-desc">以下信息来自构建打包时读取的信息配置</div>
+        <div id="xb-s-about"><div class="xb-sub">加载中...</div></div>
+      </section>
+    </div>
+  </div>
+  <div class="xb-foot">
+    <button class="xb-btn" id="xb-s-cancel" type="button">取消</button
+    ><button class="xb-btn primary" id="xb-s-save" type="button">保存</button>
+  </div>
+  <div class="xb-confirm" id="xb-s-confirm">
+    <div class="xb-confirm-box">
+      <div class="xb-confirm-title">确认更新</div>
+      <div class="xb-confirm-text" id="xb-s-confirm-text"></div>
+      <div class="xb-confirm-foot">
+        <button class="xb-btn" id="xb-s-confirm-cancel" type="button">取消</button>
+        <button class="xb-btn primary" id="xb-s-confirm-ok" type="button">确认更新</button>
+      </div>
+    </div>
+  </div>
+</div>

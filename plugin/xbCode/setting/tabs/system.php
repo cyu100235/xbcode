@@ -1,6 +1,7 @@
 <?php
 
 use plugin\xbCode\enum\SwitchEnum;
+use plugin\xbCode\enum\OpenTargetEnum;
 use plugin\xbCode\builder\Components\GridSchema;
 use plugin\xbCode\builder\Components\Form\FieldSet;
 use plugin\xbCode\builder\Components\Form\Radios;
@@ -121,19 +122,6 @@ return [
                         ->value('10')
                         ->inline(true)
                         ->get(),
-                    ButtonGroupSelect::make()
-                        ->name('style')
-                        ->label('卡片样式')
-                        ->description('选择活动卡片的配色主题，如开通会员、限时活动等')
-                        ->options([
-                            ['label' => '会员尊享金', 'value' => 'gold'],
-                            ['label' => '科技蓝', 'value' => 'blue'],
-                            ['label' => '活力橙', 'value' => 'orange'],
-                            ['label' => '节日红', 'value' => 'red'],
-                            ['label' => '清新绿', 'value' => 'green'],
-                        ])
-                        ->value('gold')
-                        ->get(),
                     InputText::make()
                         ->name('title')
                         ->label('卡片标题')
@@ -150,6 +138,11 @@ return [
                         ->label('卡片配图')
                         ->description('可选，展示在卡片顶部，建议尺寸 400*160 像素')
                         ->get(),
+                    InputImage::make()
+                        ->name('background_image')
+                        ->label('卡片背景图')
+                        ->description('可选，作为卡片整体背景铺满展示，建议尺寸：520*400 像素，支持jpg、jpeg、png格式')
+                        ->get(),
                     InputText::make()
                         ->name('button_text')
                         ->label('按钮文案')
@@ -159,16 +152,19 @@ return [
                         ->name('url')
                         ->label('跳转地址')
                         ->description('支持站内路径或 http(s) 链接，留空则卡片不可点击')
+                        ->trimContents(true)
+                        ->validations([
+                            'matchRegexp' => '/^(?:\/(?!\/)[^\s]*|https?:\/\/[^\s]+)$/i',
+                        ])
+                        ->validationErrors([
+                            'matchRegexp' => '跳转地址仅支持站内路径或 http(s) 链接',
+                        ])
                         ->get(),
                     Radios::make()
                         ->name('target')
                         ->label('打开方式')
-                        ->options([
-                            ['label' => '当前页面', 'value' => '_self'],
-                            ['label' => '新窗口', 'value' => '_blank'],
-                        ])
-                        ->value('_self')
-                        ->inline(true)
+                        ->options(OpenTargetEnum::options())
+                        ->value(OpenTargetEnum::SELF['value'])
                         ->get(),
                 ])->get(),
         ])

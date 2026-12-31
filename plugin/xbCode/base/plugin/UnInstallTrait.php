@@ -12,6 +12,7 @@ namespace plugin\xbCode\base\plugin;
 use Exception;
 use plugin\xbCode\api\Mysql;
 use plugin\xbCode\api\Menus;
+use plugin\xbCode\event\ConfigEvent;
 use plugin\xbCode\app\model\Config;
 
 /**
@@ -95,9 +96,21 @@ trait UnInstallTrait
                 if (empty($model)) {
                     continue;
                 }
+                $before = $model->toArray();
+                $adminId = (int) (request()?->uid ?? 0);
+                // 删除前事件
+                ConfigEvent::dispatch(ConfigEvent::BEFORE_DEL, [
+                    'admin_id' => $adminId,
+                    'data' => [$before],
+                ]);
                 if (!$model->delete()) {
                     throw new Exception('配置项删除失败');
                 }
+                // 删除后事件
+                ConfigEvent::dispatch(ConfigEvent::AFTER_DEL, [
+                    'admin_id' => $adminId,
+                    'data' => [$before],
+                ]);
             }
         }
     }

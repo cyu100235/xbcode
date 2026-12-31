@@ -17,6 +17,10 @@ use plugin\xbCode\builder\Components\Service;
  * @copyright 贵州积木云网络科技有限公司
  * @author 楚羽幽 958416459@qq.com
  * @link https://aisuda.bce.baidu.com/amis/zh-CN/components/action
+ * @method $this width(int|string $value) 列宽（作为表格列使用时生效）
+ * @method $this align(string $value) 列对齐方式（作为表格列使用时生效）
+ * @method $this vAlign(string $value) 列垂直对齐方式（作为表格列使用时生效）
+ * @method $this textOverflow(string $value) 文本溢出处理方式（作为表格列使用时生效）
  * @method $this id(string $value) 按钮ID
  * @method $this icon(string $value) 按钮图标
  * @method $this label(string $value) 按钮文本

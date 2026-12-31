@@ -46,18 +46,17 @@ trait MapDialogColumn
     public function addColumnMapDialog(string $name, string $label, array $map, array $option = [])
     {
         // 右侧弹窗入口：只读查看场景默认隐藏弹窗底部确认 / 取消按钮
-        $action = [
-            'type' => 'dialog',
+        $actionOption = [
             'text' => (string) ($option['text'] ?? '查看'),
-            'url' => (string) ($option['url'] ?? ''),
             'title' => (string) ($option['title'] ?? ''),
             'cancel_actions' => (bool) ($option['cancel_actions'] ?? true),
         ];
         foreach (['size', 'visibleOn', 'disabledOn', 'disabledTip', 'style'] as $key) {
             if (isset($option[$key]) && $option[$key] !== '') {
-                $action[$key] = $option[$key];
+                $actionOption[$key] = $option[$key];
             }
         }
+        $action = $this->inlineDialog((string) ($option['url'] ?? ''), $actionOption);
         // 左标签右操作入口，同格内联居中横排，避免按钮被挤到下一行
         $wrapper = [
             'style' => [
@@ -72,11 +71,7 @@ trait MapDialogColumn
             $wrapper['style'] = $option['wrapper_style'];
         }
         return $this->addColumnInline($name, $label, [
-            [
-                'type' => 'mapping',
-                'field' => (string) ($option['field'] ?? $name),
-                'map' => $map,
-            ],
+            $this->inlineMapping((string) ($option['field'] ?? $name), $map),
             $action,
         ], [], $wrapper);
     }

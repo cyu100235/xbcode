@@ -1,6 +1,7 @@
 <?php
 return [
-    'xbCrontab.Crontab.del' => [
+    // 定时任务删除后：级联清理该任务的执行日志
+    'xbCrontab.Crontab.del.after' => [
         [\plugin\xbCrontab\app\events\CrontabLogEvent::class, 'delete'],
     ],
     // 插件安装：写入该插件 config/crontab.php 声明的定时任务

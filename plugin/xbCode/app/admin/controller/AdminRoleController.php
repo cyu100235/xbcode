@@ -12,6 +12,7 @@ namespace plugin\xbCode\app\admin\controller;
 use support\Request;
 use plugin\xbCode\api\Url;
 use plugin\xbCode\api\Layouts;
+use plugin\xbCode\event\AdminRoleEvent;
 use plugin\xbCode\app\model\Admin;
 use plugin\xbCode\enum\SwitchEnum;
 use plugin\xbCode\api\MenuChecked;
@@ -115,9 +116,20 @@ class AdminRoleController extends BaseController
             $post['rule'] = json_encode($rules, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
             $model = new AdminRole;
+            // 新增前事件
+            AdminRoleEvent::dispatch(AdminRoleEvent::BEFORE_ADD, [
+                'admin_id' => (int) $adminId,
+                'data' => $post,
+            ]);
             if (!$model->save($post)) {
                 return $this->fail('保存失败');
             }
+            // 新增后事件
+            AdminRoleEvent::dispatch(AdminRoleEvent::AFTER_ADD, [
+                'admin_id' => (int) $adminId,
+                'id' => (int) $model['id'],
+                'data' => $model->toArray(),
+            ]);
             return $this->success('保存成功');
         }
         $builder = $this->formView();
@@ -145,9 +157,24 @@ class AdminRoleController extends BaseController
             // 数据验证
             xbValidate(AdminRoleValidate::class, $post, 'edit');
 
+            $before = $model->toArray();
+            // 修改前事件
+            AdminRoleEvent::dispatch(AdminRoleEvent::BEFORE_EDIT, [
+                'admin_id' => (int) $request->uid,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'data' => $post,
+            ]);
             if (!$model->save($post)) {
                 return $this->fail('保存失败');
             }
+            // 修改后事件
+            AdminRoleEvent::dispatch(AdminRoleEvent::AFTER_EDIT, [
+                'admin_id' => (int) $request->uid,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'after' => $model->toArray(),
+            ]);
             return $this->success('保存成功');
         }
         $builder = $this->formView();
@@ -186,9 +213,24 @@ class AdminRoleController extends BaseController
         if (empty($data)) {
             throw new ExceptionBadRequest('没有需要保存的数据');
         }
+        $before = $model->toArray();
+        // 修改前事件
+        AdminRoleEvent::dispatch(AdminRoleEvent::BEFORE_EDIT, [
+            'admin_id' => (int) $request->uid,
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'data' => $data,
+        ]);
         if (!$model->save($data)) {
             return $this->fail('修改失败');
         }
+        // 修改后事件
+        AdminRoleEvent::dispatch(AdminRoleEvent::AFTER_EDIT, [
+            'admin_id' => (int) $request->uid,
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'after' => $model->toArray(),
+        ]);
         return $this->success('修改成功');
     }
 
@@ -215,9 +257,22 @@ class AdminRoleController extends BaseController
             return $this->fail('该角色下存在管理员，无法删除');
         }
         // 删除管理员
+        $before = $model->toArray();
+        // 删除前事件
+        AdminRoleEvent::dispatch(AdminRoleEvent::BEFORE_DEL, [
+            'admin_id' => (int) $request->uid,
+            'id' => (int) $model['id'],
+            'before' => $before,
+        ]);
         if (!$model->delete()) {
             return $this->fail('删除失败');
         }
+        // 删除后事件
+        AdminRoleEvent::dispatch(AdminRoleEvent::AFTER_DEL, [
+            'admin_id' => (int) $request->uid,
+            'id' => (int) $model['id'],
+            'before' => $before,
+        ]);
         return $this->success('删除成功');
     }
 
@@ -251,9 +306,25 @@ class AdminRoleController extends BaseController
             if (empty($rules)) {
                 return $this->fail('请选择权限规则');
             }
-            if (!$model->save(['rule' => $rules])) {
+            $before = $model->toArray();
+            $data = ['rule' => $rules];
+            // 权限分配前事件
+            AdminRoleEvent::dispatch(AdminRoleEvent::BEFORE_AUTH, [
+                'admin_id' => (int) $request->uid,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'data' => $data,
+            ]);
+            if (!$model->save($data)) {
                 return $this->fail('权限分配失败');
             }
+            // 权限分配后事件
+            AdminRoleEvent::dispatch(AdminRoleEvent::AFTER_AUTH, [
+                'admin_id' => (int) $request->uid,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'after' => $model->toArray(),
+            ]);
             return $this->success('权限分配成功');
         }
         // 解析已选择菜单规则
@@ -316,9 +387,25 @@ class AdminRoleController extends BaseController
             ];
             // theme 为 text 字段，需序列化后写入，否则 ORM 按 string 类型强转数组会报错
             $theme = json_encode($theme, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            if (!$model->save(['theme' => $theme])) {
+            $before = $model->toArray();
+            $data = ['theme' => $theme];
+            // 主题设置前事件
+            AdminRoleEvent::dispatch(AdminRoleEvent::BEFORE_THEME, [
+                'admin_id' => (int) $request->uid,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'data' => $data,
+            ]);
+            if (!$model->save($data)) {
                 return $this->fail('主题设置保存失败');
             }
+            // 主题设置后事件
+            AdminRoleEvent::dispatch(AdminRoleEvent::AFTER_THEME, [
+                'admin_id' => (int) $request->uid,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'after' => $model->toArray(),
+            ]);
             return $this->success('主题设置成功');
         }
         // 解析角色主题配置

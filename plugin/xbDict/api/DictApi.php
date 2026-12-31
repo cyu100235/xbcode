@@ -13,6 +13,7 @@ use Throwable;
 use ReflectionClass;
 use support\think\Cache;
 use plugin\xbDict\app\model\Dict;
+use plugin\xbDict\event\DictEvent;
 use plugin\xbCode\api\Mysql;
 use plugin\xbCode\base\BaseEnum;
 use plugin\xbCode\app\model\Plugins;
@@ -230,11 +231,23 @@ class DictApi
         // 记录旧数据，便于清理已移除的枚举类与缓存
         $oldNames = Dict::where('plugin_name', $plugin)->column('class_namespace');
         // 扫描到的全部枚举类（含被跳过的），已移除枚举类的判定以此为准
-        $scanned = [];
+        $scanned = array_column($rows, 'class_namespace');
         $synced = [];
         $skipped = [];
+        $savedRows = [];
+        // 待清理的已移除枚举类
+        $remove = array_values(array_diff($oldNames, $scanned));
+        $adminId = (int) (request()?->uid ?? 0);
+        // 字典同步前事件
+        DictEvent::dispatch(DictEvent::BEFORE_SYNC, [
+            'admin_id' => $adminId,
+            'plugin' => $plugin,
+            'id' => 0,
+            'before' => [],
+            'data' => $rows,
+            'removed' => $remove,
+        ]);
         foreach ($rows as $row) {
-            $scanned[] = $row['class_namespace'];
             $model = Dict::where('class_namespace', $row['class_namespace'])->find();
             if (!$model) {
                 $model = new Dict;
@@ -264,9 +277,9 @@ class DictApi
                 'source_data' => static::encode($latest),
             ]);
             $synced[] = $row['class_namespace'];
+            $savedRows[] = $model->toArray();
         }
         // 清理该插件下已不存在的枚举类
-        $remove = array_values(array_diff($oldNames, $scanned));
         if ($remove) {
             Dict::whereIn('class_namespace', $remove)->delete();
         }
@@ -275,6 +288,18 @@ class DictApi
             static::forget($name);
         }
         static::clearPluginOptionsCache();
+        // 字典同步后事件
+        DictEvent::dispatch(DictEvent::AFTER_SYNC, [
+            'admin_id' => $adminId,
+            'plugin' => $plugin,
+            'id' => 0,
+            'before' => [],
+            'after' => $savedRows,
+            'data' => $savedRows,
+            'removed' => $remove,
+            'synced' => $synced,
+            'skipped' => $skipped,
+        ]);
         return ['synced' => $synced, 'skipped' => $skipped];
     }
 
@@ -317,14 +342,38 @@ class DictApi
                 continue;
             }
             $dict = static::encode($row['dict_data']);
-            $model->save([
+            $data = [
                 'label' => $row['label'],
                 'dict_data' => $dict,
                 // 同步快照，解除该字典的冻结状态
                 'source_data' => $dict,
+            ];
+            $adminId = (int) (request()?->uid ?? 0);
+            $before = $model->toArray();
+            // 字典同步前事件
+            DictEvent::dispatch(DictEvent::BEFORE_SYNC, [
+                'admin_id' => $adminId,
+                'plugin' => $plugin,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'data' => $data,
+                'removed' => [],
             ]);
+            $model->save($data);
             static::forget($class);
             static::clearPluginOptionsCache();
+            // 字典同步后事件
+            DictEvent::dispatch(DictEvent::AFTER_SYNC, [
+                'admin_id' => $adminId,
+                'plugin' => $plugin,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'after' => $model->toArray(),
+                'data' => [$model->toArray()],
+                'removed' => [],
+                'synced' => [$class],
+                'skipped' => [],
+            ]);
             return $row['dict_data'];
         }
         return [];
@@ -343,9 +392,23 @@ class DictApi
         if ($plugin === '' || !static::tableReady()) {
             return;
         }
-        $names = Dict::where('plugin_name', $plugin)->column('class_namespace');
-        if ($names) {
+        $rows = Dict::where('plugin_name', $plugin)->select()->toArray();
+        $names = array_column($rows, 'class_namespace');
+        if ($rows) {
+            $adminId = (int) (request()?->uid ?? 0);
+            // 字典清理前事件
+            DictEvent::dispatch(DictEvent::BEFORE_UNINSTALL, [
+                'admin_id' => $adminId,
+                'plugin' => $plugin,
+                'data' => $rows,
+            ]);
             Dict::where('plugin_name', $plugin)->delete();
+            // 字典清理后事件
+            DictEvent::dispatch(DictEvent::AFTER_UNINSTALL, [
+                'admin_id' => $adminId,
+                'plugin' => $plugin,
+                'data' => $rows,
+            ]);
         }
         foreach ($names as $name) {
             static::forget($name);
@@ -372,11 +435,31 @@ class DictApi
             $result[$plugin] = $this->install($plugin);
         }
         // 清理未安装/未启用插件、以及插件目录已被删除的字典数据
-        $stale = Dict::whereNotIn('plugin_name', $plugins)->column('class_namespace');
-        if ($stale) {
+        $staleRows = Dict::whereNotIn('plugin_name', $plugins)->select()->toArray();
+        if ($staleRows) {
+            $adminId = (int) (request()?->uid ?? 0);
+            // 按插件分组，逐插件派发清理事件
+            $grouped = [];
+            foreach ($staleRows as $row) {
+                $grouped[(string) $row['plugin_name']][] = $row;
+            }
+            foreach ($grouped as $stalePlugin => $rows) {
+                DictEvent::dispatch(DictEvent::BEFORE_UNINSTALL, [
+                    'admin_id' => $adminId,
+                    'plugin' => (string) $stalePlugin,
+                    'data' => $rows,
+                ]);
+            }
             Dict::whereNotIn('plugin_name', $plugins)->delete();
-            foreach ($stale as $name) {
-                static::forget($name);
+            foreach ($grouped as $stalePlugin => $rows) {
+                DictEvent::dispatch(DictEvent::AFTER_UNINSTALL, [
+                    'admin_id' => $adminId,
+                    'plugin' => (string) $stalePlugin,
+                    'data' => $rows,
+                ]);
+            }
+            foreach ($staleRows as $row) {
+                static::forget((string) $row['class_namespace']);
             }
         }
         static::clearPluginOptionsCache();
@@ -455,11 +538,27 @@ class DictApi
         if (empty($dict)) {
             return [];
         }
+        $adminId = (int) (request()?->uid ?? 0);
+        $before = $model->toArray();
+        // 字典数据保存前事件
+        DictEvent::dispatch(DictEvent::BEFORE_SAVE, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'data' => $rows,
+        ]);
         $model->save([
             'dict_data' => static::encode($dict),
         ]);
         static::forget((string) $model->class_namespace);
         static::clearPluginOptionsCache();
+        // 字典数据保存后事件
+        DictEvent::dispatch(DictEvent::AFTER_SAVE, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'after' => $model->toArray(),
+        ]);
         return $dict;
     }
 

@@ -10,5 +10,6 @@ return [
     'files' => [
         base_path() . '/plugin/xbCode/app/functions.php',
         base_path() . '/plugin/xbCode/bootstrap/cache-isolation.php',
+        base_path() . '/plugin/xbCode/bootstrap/database-sqlite.php',
     ]
 ];

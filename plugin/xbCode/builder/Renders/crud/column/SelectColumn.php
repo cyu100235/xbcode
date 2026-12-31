@@ -38,13 +38,17 @@ trait SelectColumn
         }
         /** @var TableColumn|Select */
         $component = $this->addColumn($name, $label, $option);
-        $component->quickEdit([
+        $config = [
             'type' => 'select',
             'saveImmediately' => true,
             'mode' => 'inline',
             'size' => 'md',
             ...$quickEdit,
-        ]);
+        ];
+        // 无快捷保存权限时保持普通文本列
+        if ($this->hasApiPermission($this->resolveColumnEditApi($config))) {
+            $component->quickEdit($config);
+        }
         return $component;
     }
 }

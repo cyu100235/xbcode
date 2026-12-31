@@ -31,7 +31,7 @@ return [
     //     'urgent' => true, // 紧急事项会在登录后台后弹窗提醒
     // ]
     // 也可填闭包、「类::方法」或实现 TodoProviderInterface 的类名
-    'todo' => \plugin\{PLUGIN_NAME}\api\Todo::class,
+    // 'todo' => \plugin\{PLUGIN_NAME}\api\Todo::class,
     // 待办免打扰路由：停留这些页面期间暂停待办轮询、弹窗与提示音
     // 'todo_quiet' => [
     //     '{PLUGIN_NAME}/admin/Demo/index',

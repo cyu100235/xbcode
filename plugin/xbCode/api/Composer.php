@@ -60,27 +60,32 @@ class Composer
      * 安装前先检测包是否已安装及版本是否一致，已安装且版本一致直接跳过；
      * 安装失败时直接把 Composer 输出原因打印到控制台
      * @param string $name 插件标识
-     * @return void
+     * @param callable|null $tick 等待过程中的刷新回调
+     * @return bool 是否有依赖被实际安装或更新
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    public static function install(string $name = '')
+    public static function install(string $name = '', ?callable $tick = null): bool
     {
         // 单文件模式已把全部 Composer 依赖打入 phar，跳过在线安装
         if (is_phar()) {
             LogApi::output('单文件模式已内置 Composer 依赖，跳过在线安装', 'info');
-            return;
+            return false;
         }
+        $changed = false;
         // 获取composer依赖
         $data = static::getComposerPackages($name);
         foreach ($data as $class => $packageSpec) {
+            if ($tick) {
+                $tick();
+            }
             $packageSpec = (string) $packageSpec;
             [$packageName, $specConstraint] = static::parsePackageSpec($packageSpec);
             $installed = static::getInstalledPackage($packageName);
             $installedVersion = (string) ($installed['version'] ?? $installed['pretty_version'] ?? '');
             $constraint = static::resolveConstraint($packageName, $specConstraint);
             // 已安装：校验版本是否满足插件或项目声明的要求
-            if (class_exists($class) && $installed !== null) {
+            if ($installed !== null) {
                 if ($constraint === '' || static::versionSatisfies($installedVersion, $constraint)) {
                     LogApi::output("{$packageSpec} 已安装且版本一致（{$installedVersion}），跳过安装", 'info');
                     continue;
@@ -93,7 +98,7 @@ class Composer
             }
             try {
                 // 执行composer包安装
-                $result = static::installComposerPackage($installSpec);
+                $result = static::installComposerPackage($installSpec, $tick);
             } catch (\Throwable $th) {
                 LogApi::output("{$packageSpec} 依赖安装失败，{$th->getMessage()}", 'error', [
                     'title' => 'Composer 安装错误'
@@ -104,6 +109,12 @@ class Composer
             if ($result['state']) {
                 LogApi::output("{$packageSpec} 依赖安装成功", 'info');
                 static::$installedPackages = null;
+                // 仅在实际安装版本发生变化时视为依赖已更新
+                $after = static::getInstalledPackage($packageName);
+                $versionAfter = (string) ($after['version'] ?? $after['pretty_version'] ?? '');
+                if ($versionAfter !== $installedVersion) {
+                    $changed = true;
+                }
             } else {
                 // 逐行输出已在安装过程中实时打印，这里补充汇总与日志文件记录
                 $output = trim((string) ($result['output'] ?? ''));
@@ -119,6 +130,7 @@ class Composer
                 ]);
             }
         }
+        return $changed;
     }
 
     /**
@@ -511,26 +523,28 @@ class Composer
     /**
      * 执行composer包安装
      * @param string $package
+     * @param callable|null $tick 等待过程中的刷新回调
      * @throws Exception
      * @return array
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    private static function installComposerPackage(string $package)
+    private static function installComposerPackage(string $package, ?callable $tick = null)
     {
-        return static::runComposerAction('require', $package);
+        return static::runComposerAction('require', $package, $tick);
     }
 
     /**
      * 执行 Composer 操作（require / remove）
      * @param string $action 操作
      * @param string $package 包声明
+     * @param callable|null $tick 等待过程中的刷新回调
      * @throws Exception
      * @return array
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    protected static function runComposerAction(string $action, string $package): array
+    protected static function runComposerAction(string $action, string $package, ?callable $tick = null): array
     {
         // 确保composer命令存在
         $composerPath = static::getComposerPath();
@@ -549,73 +563,87 @@ class Composer
         $command = "{$composerPath} {$action} {$package} -n --no-ansi";
         $lines = [];
         if (function_exists('proc_open')) {
+            // 将标准输出/错误重定向到临时文件：Windows 下 proc_open 管道不支持非阻塞读取，
+            // 轮询普通文件既不阻塞等待，也能实时取得输出并触发加载动画
+            $outFile = tempnam(sys_get_temp_dir(), 'xb_composer_out_');
+            $errFile = tempnam(sys_get_temp_dir(), 'xb_composer_err_');
+            if ($outFile === false || $errFile === false) {
+                throw new Exception('创建 Composer 输出临时文件失败');
+            }
             $descriptors = [
                 0 => ['pipe', 'r'],
-                1 => ['pipe', 'w'],
-                2 => ['pipe', 'w'],
+                1 => ['file', $outFile, 'w'],
+                2 => ['file', $errFile, 'w'],
             ];
             $process = @proc_open($command, $descriptors, $pipes);
             if (!is_resource($process)) {
+                @unlink($outFile);
+                @unlink($errFile);
                 throw new Exception('启动 Composer 进程失败');
             }
             fclose($pipes[0]);
-            $streams = [];
-            $buffers = [];
-            foreach ([1, 2] as $index) {
-                if (isset($pipes[$index]) && is_resource($pipes[$index])) {
-                    stream_set_blocking($pipes[$index], false);
-                    $streams[$index] = $pipes[$index];
-                    $buffers[$index] = '';
-                }
-            }
-            // 同时读取 stdout / stderr，逐行实时输出到控制台与后台界面
-            while (!empty($streams)) {
-                $read = array_values($streams);
-                $write = null;
-                $except = null;
-                $changed = @stream_select($read, $write, $except, 0, 200000);
-                if ($changed === false) {
-                    break;
-                }
-                if ($changed === 0) {
-                    continue;
-                }
-                foreach ($read as $stream) {
-                    $index = array_search($stream, $streams, true);
-                    if ($index === false) {
-                        continue;
-                    }
-                    $chunk = fread($stream, 8192);
-                    if ($chunk === '' || $chunk === false) {
-                        if (feof($stream)) {
-                            if ($buffers[$index] !== '') {
-                                static::emitComposerLine($buffers[$index], $lines);
-                                $buffers[$index] = '';
+            $files = [1 => $outFile, 2 => $errFile];
+            $offsets = [1 => 0, 2 => 0];
+            $buffers = [1 => '', 2 => ''];
+            $exitCode = -1;
+            // 轮询进程状态并读取已产生的输出，保证进度实时展示且不阻塞加载动画
+            try {
+                while (true) {
+                    $status = proc_get_status($process);
+                    foreach ([1, 2] as $index) {
+                        $file = $files[$index];
+                        clearstatcache(true, $file);
+                        $size = @filesize($file);
+                        if ($size !== false && $size > $offsets[$index]) {
+                            $chunk = file_get_contents($file, false, null, $offsets[$index], $size - $offsets[$index]);
+                            if ($chunk !== false && $chunk !== '') {
+                                $offsets[$index] += strlen($chunk);
+                                static::consumeComposerChunk($chunk, $buffers[$index], $lines, $tick);
                             }
-                            fclose($stream);
-                            unset($streams[$index]);
                         }
-                        continue;
                     }
-                    static::consumeComposerChunk($chunk, $buffers[$index], $lines);
+                    if (!$status['running']) {
+                        $exitCode = (int) $status['exitcode'];
+                        break;
+                    }
+                    if ($tick) {
+                        $tick();
+                    }
+                    usleep(100000);
                 }
-            }
-            foreach ($streams as $index => $stream) {
-                if (isset($buffers[$index]) && $buffers[$index] !== '') {
-                    static::emitComposerLine($buffers[$index], $lines);
+                // 读取收尾剩余输出
+                foreach ([1, 2] as $index) {
+                    $file = $files[$index];
+                    clearstatcache(true, $file);
+                    $size = @filesize($file);
+                    if ($size !== false && $size > $offsets[$index]) {
+                        $chunk = file_get_contents($file, false, null, $offsets[$index], $size - $offsets[$index]);
+                        if ($chunk !== false && $chunk !== '') {
+                            $offsets[$index] += strlen($chunk);
+                            static::consumeComposerChunk($chunk, $buffers[$index], $lines, $tick);
+                        }
+                    }
+                    if ($buffers[$index] !== '') {
+                        static::emitComposerLine($buffers[$index], $lines, $tick);
+                        $buffers[$index] = '';
+                    }
                 }
-                if (is_resource($stream)) {
-                    fclose($stream);
-                }
+            } finally {
+                @unlink($outFile);
+                @unlink($errFile);
             }
             $returnVar = proc_close($process);
+            // Windows 下 proc_close 可能返回 -1，使用进程状态中的退出码兜底
+            if ($returnVar === -1 && $exitCode !== -1) {
+                $returnVar = $exitCode;
+            }
         } else {
             // 未启用 proc_open 时退化为执行完毕后统一输出
             $output = [];
             $returnVar = 0;
             exec($command . ' 2>&1', $output, $returnVar);
             foreach ($output as $line) {
-                static::emitComposerLine($line, $lines);
+                static::emitComposerLine($line, $lines, $tick);
             }
         }
 
@@ -633,17 +661,18 @@ class Composer
      * @param string $chunk 本次读取的数据块
      * @param string $buffer 当前行缓冲
      * @param array $lines 汇总输出行
+     * @param callable|null $tick 等待过程中的刷新回调
      * @return void
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    protected static function consumeComposerChunk(string $chunk, string &$buffer, array &$lines): void
+    protected static function consumeComposerChunk(string $chunk, string &$buffer, array &$lines, ?callable $tick = null): void
     {
         $buffer .= $chunk;
         $parts = preg_split('/\r\n|\r|\n/', $buffer) ?: [];
         $buffer = (string) array_pop($parts);
         foreach ($parts as $part) {
-            static::emitComposerLine($part, $lines);
+            static::emitComposerLine($part, $lines, $tick);
         }
     }
 
@@ -651,11 +680,12 @@ class Composer
      * 输出 Composer 单行进度
      * @param string $line 输出行
      * @param array $lines 汇总输出行
+     * @param callable|null $tick 等待过程中的刷新回调
      * @return void
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    protected static function emitComposerLine(string $line, array &$lines): void
+    protected static function emitComposerLine(string $line, array &$lines, ?callable $tick = null): void
     {
         $line = trim($line);
         if ($line === '') {
@@ -665,7 +695,16 @@ class Composer
         LogApi::output($line, 'info', [
             'is_write_log' => false,
         ]);
-        // 每条 Composer 输出间隔 200ms，确保控制台与后台安装界面逐条流式展示
-        usleep(200000);
+        // 每条 Composer 输出间隔 200ms，确保控制台与后台安装界面逐条流式展示，
+        // 间隔期间持续触发刷新回调，保证加载动画不会因输出等待而停滞
+        for ($i = 0; $i < 2; $i++) {
+            if ($tick) {
+                $tick();
+            }
+            usleep(100000);
+        }
+        if ($tick) {
+            $tick();
+        }
     }
 }

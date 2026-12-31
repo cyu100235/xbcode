@@ -76,8 +76,10 @@ class IpUtil
     private static function searcher()
     {
         if (self::$searcher === null) {
-            // 使用向量索引缓存策略，减少文件IO，适合常驻进程频繁查询
-            self::$searcher = new \Ip2Region('vectorIndex');
+            // 单文件部署（phar）下 phar 流单次 fread 最多返回 8192 字节，向量索引会因读取不完整而失效，
+            // 改用整库内容缓存策略；普通部署沿用向量索引策略，减少常驻内存占用
+            $cachePolicy = is_phar() ? 'content' : 'vectorIndex';
+            self::$searcher = new \Ip2Region($cachePolicy);
         }
         return self::$searcher;
     }

@@ -9,7 +9,6 @@
  */
 namespace plugin\xbCode\base\plugin;
 
-use support\think\Db;
 use plugin\xbCode\api\Mysql;
 
 /**
@@ -28,8 +27,7 @@ trait UpdateTrait
     protected function updateSQL()
     {
         // 数据库信息
-        $database = Db::getConfig();
-        $prefix = $database['connections']['mysql']['prefix'] ?? 'xb_';
+        $prefix = Mysql::currentPrefix() ?: 'xb_';
         // 替换表前缀
         $oldPrefix = ['xb_', 'php_', '__PREFIX__'];
         $newPrefix = "{$prefix}";

@@ -893,4 +893,12 @@ return [
     '打开方式' => 'Mode d\'ouverture',
     '当前页面' => 'Page actuelle',
     '新窗口' => 'Nouvelle fenêtre',
+    '自定义' => 'Personnalisé',
+    '卡片背景图' => 'Image de fond de la carte',
+    '可选，作为卡片整体背景铺满展示，建议尺寸：520*400 像素，支持jpg、jpeg、png格式' => 'Facultatif, affiché comme arrière-plan complet de la carte ; taille recommandée : 520*400 pixels ; formats pris en charge : jpg, jpeg, png',
+    '跳转地址仅支持站内路径或 http(s) 链接' => 'URL de lien : chemins internes ou liens http(s) uniquement',
+    '弹窗打开' => 'Ouvrir dans une fenêtre contextuelle',
+    '弹窗组件接口' => 'Interface du composant de fenêtre contextuelle',
+    '打开方式为「弹窗打开」时生效，填写后端返回 Vue 组件的接口地址' => 'S’applique lorsque « Ouvrir dans une fenêtre contextuelle » est sélectionné ; saisissez l’URL de l’API renvoyant le composant Vue',
+    '弹窗接口仅支持站内路径或 http(s) 链接' => 'L’API de fenêtre contextuelle prend en charge uniquement les chemins internes ou les liens http(s)',
 ];

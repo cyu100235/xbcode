@@ -39,6 +39,9 @@ use Symfony\Component\Console\Question\ConfirmationQuestion;
  * 4. 一键安装 - 完整版（包含 Redis 参数）
  *      php webman xb-install --host=127.0.0.1 --port=3306 --database=xbcode --username=root --password=123456 --prefix=xb_ --redis --redis-host=127.0.0.1 --redis-port=6379 --redis-password=redis_pass --redis-prefix=xb_ --web-name=积木云 --web-url=http://localhost --admin-user=admin --admin-pass=123456
  *
+ * 5. 使用 SQLite 安装
+ *      php webman xb-install --type=sqlite --database=data/db --prefix=xb_ --web-name=积木云 --web-url=http://localhost --admin-user=admin --admin-pass=123456
+ *
  * 参数齐全时不会进入交互，直接执行安装；缺失的参数仍会通过交互向导追问。
  * 已安装环境下重新安装请追加 --force 参数。
  *
@@ -73,6 +76,7 @@ class XbInstall extends Command
     {
         $this->addOption('force', null, InputOption::VALUE_NONE, '系统已安装时强制重新安装');
         // 数据库配置
+        $this->addOption('type', null, InputOption::VALUE_REQUIRED, '数据库类型：mysql 或 sqlite，默认 mysql');
         $this->addOption('host', null, InputOption::VALUE_REQUIRED, '数据库主机地址，默认 127.0.0.1');
         $this->addOption('port', null, InputOption::VALUE_REQUIRED, '数据库端口，默认 3306');
         $this->addOption('database', null, InputOption::VALUE_REQUIRED, '数据库名称');
@@ -110,6 +114,16 @@ class XbInstall extends Command
             $output->writeln('<error>系统已经安装完成，如需重新安装请使用 --force 参数</error>');
             return self::FAILURE;
         }
+        // 同步系统插件 Composer 依赖：依赖包在进程运行中被替换后，已加载的旧类与新文件会混用，
+        // 因此有依赖更新时重新执行安装命令，让框架在全新进程中使用更新后的依赖
+        if (!getenv('XB_INSTALL_COMPOSER_RESTARTED')) {
+            $output->writeln('');
+            if ($this->syncComposer($output)) {
+                $output->writeln('<comment>插件依赖已更新，正在重新执行安装命令...</comment>');
+                return $this->restart($output);
+            }
+            $output->writeln('<info>插件依赖已就绪</info>');
+        }
         try {
             // 1. 环境检测
             $output->writeln('');
@@ -128,7 +142,7 @@ class XbInstall extends Command
             // 安装执行器
             $runner = new InstallRunner($database, $redis, $site, $output);
             // 安装前置预检
-            $runner->precheck();
+            $runner->precheck(true);
             $output->writeln('<info>安装信息校验通过</info>');
             // 3. 执行安装
             $output->writeln('');
@@ -152,6 +166,68 @@ class XbInstall extends Command
             return self::FAILURE;
         }
         return self::SUCCESS;
+    }
+
+    /**
+     * 同步系统插件 Composer 依赖并输出加载动画
+     * @param OutputInterface $output 命令行输出
+     * @return bool 是否有依赖被实际安装或更新
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    private function syncComposer(OutputInterface $output): bool
+    {
+        $frames = ['|', '/', '-', '\\'];
+        $index = 0;
+        $last = 0.0;
+        $tick = function () use ($output, $frames, &$index, &$last): void {
+            // 限制刷新频率，避免 Composer 高频输出时动画过快
+            $now = microtime(true);
+            if ($now - $last < 0.1) {
+                return;
+            }
+            $last = $now;
+            $frame = $frames[$index % count($frames)];
+            $index++;
+            $output->write("\r<comment>正在检查依赖中...</comment> {$frame}");
+        };
+        // 先输出提示与加载动画，避免依赖检查期间控制台看似卡死
+        $tick();
+        try {
+            return InstallRunner::syncComposer($tick);
+        } finally {
+            // 清除当前动画行
+            $output->write("\r" . str_repeat(' ', 48) . "\r");
+        }
+    }
+
+    /**
+     * 重新执行当前安装命令
+     * @param OutputInterface $output
+     * @return int
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    private function restart(OutputInterface $output): int
+    {
+        $argv = $_SERVER['argv'] ?? [];
+        if (empty($argv) || !function_exists('proc_open')) {
+            $output->writeln('<error>依赖已更新，请重新执行 php webman xb-install</error>');
+            return self::FAILURE;
+        }
+        putenv('XB_INSTALL_COMPOSER_RESTARTED=1');
+        $descriptors = [
+            0 => defined('STDIN') ? STDIN : ['file', 'php://stdin', 'r'],
+            1 => defined('STDOUT') ? STDOUT : ['file', 'php://stdout', 'w'],
+            2 => defined('STDERR') ? STDERR : ['file', 'php://stderr', 'w'],
+        ];
+        $pipes = [];
+        $process = @proc_open(array_merge([PHP_BINARY], $argv), $descriptors, $pipes);
+        if (!is_resource($process)) {
+            $output->writeln('<error>依赖已更新，请重新执行 php webman xb-install</error>');
+            return self::FAILURE;
+        }
+        return proc_close($process) === 0 ? self::SUCCESS : self::FAILURE;
     }
 
     /**
@@ -199,6 +275,10 @@ class XbInstall extends Command
      */
     private function askDatabase(InputInterface $input, OutputInterface $output): array
     {
+        $type = $this->resolveDatabaseType($input, $output);
+        if ($type === 'sqlite') {
+            return $this->askSqliteDatabase($input, $output);
+        }
         $names = ['host', 'port', 'database', 'username', 'password', 'prefix'];
         // 一键安装：参数齐全时直接校验，不再交互
         if ($this->hasOptions($input, $names)) {
@@ -207,7 +287,7 @@ class XbInstall extends Command
             return $database;
         }
         while (true) {
-            $output->writeln('<info>---- 数据库配置 ----</info>');
+            $output->writeln('<info>---- 数据库配置（MySQL）----</info>');
             $database = $this->makeDatabase($input, $output);
             try {
                 InstallRunner::verifyDatabase($database);
@@ -220,6 +300,108 @@ class XbInstall extends Command
                 $output->writeln('<comment>请重新填写数据库配置...</comment>');
             }
         }
+    }
+
+    /**
+     * 解析数据库类型（mysql / sqlite）
+     * @param InputInterface $input
+     * @param OutputInterface $output
+     * @throws \InvalidArgumentException
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    private function resolveDatabaseType(InputInterface $input, OutputInterface $output): string
+    {
+        $option = $input->getOption('type');
+        if ($option !== null) {
+            $type = strtolower(trim((string) $option));
+            if (!in_array($type, ['mysql', 'sqlite'], true)) {
+                throw new \InvalidArgumentException("不支持的数据库类型：{$option}，可选 mysql / sqlite");
+            }
+            return $type;
+        }
+        // 未指定 --type 时：一键安装（传了数据库参数或非交互）沿用 mysql，完全交互时询问
+        $databaseOptions = ['host', 'port', 'database', 'username', 'password', 'prefix'];
+        if (!$input->isInteractive() || $this->hasAnyOption($input, $databaseOptions)) {
+            return 'mysql';
+        }
+        $type = strtolower(trim($this->ask($input, $output, '数据库类型（mysql / sqlite）', 'mysql')));
+        if ($type === '') {
+            $type = 'mysql';
+        }
+        if (!in_array($type, ['mysql', 'sqlite'], true)) {
+            throw new \InvalidArgumentException("不支持的数据库类型：{$type}，可选 mysql / sqlite");
+        }
+        return $type;
+    }
+
+    /**
+     * 填写并校验 SQLite 数据库配置
+     * @param InputInterface $input
+     * @param OutputInterface $output
+     * @throws \Throwable
+     * @return array
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    private function askSqliteDatabase(InputInterface $input, OutputInterface $output): array
+    {
+        // 一键安装：--type=sqlite 与 --database 均提供时直接校验
+        if ($this->hasOptions($input, ['type', 'database'])) {
+            $database = $this->makeSqliteDatabase($input, $output);
+            InstallRunner::verifyDatabase($database);
+            return $database;
+        }
+        while (true) {
+            $output->writeln('<info>---- 数据库配置（SQLite）----</info>');
+            $database = $this->makeSqliteDatabase($input, $output);
+            try {
+                InstallRunner::verifyDatabase($database);
+                return $database;
+            } catch (\Throwable $th) {
+                $output->writeln("<error>数据库校验失败：{$th->getMessage()}</error>");
+                if (!$input->isInteractive() || $this->hasAnyOption($input, ['database', 'prefix'])) {
+                    throw $th;
+                }
+                $output->writeln('<comment>请重新填写数据库配置...</comment>');
+            }
+        }
+    }
+
+    /**
+     * 构造 SQLite 数据库配置
+     * @param InputInterface $input
+     * @param OutputInterface $output
+     * @return array
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    private function makeSqliteDatabase(InputInterface $input, OutputInterface $output): array
+    {
+        $pathOption = $input->getOption('database');
+        if ($pathOption !== null) {
+            $path = trim((string) $pathOption);
+        } else {
+            $path = $this->ask($input, $output, 'SQLite 数据库文件路径（目录则自动使用 xbcode.sqlite）', 'data/db');
+        }
+        $prefixOption = $input->getOption('prefix');
+        if ($prefixOption !== null) {
+            $prefix = trim((string) $prefixOption);
+        } elseif (!$input->isInteractive()) {
+            $prefix = 'xb_';
+        } else {
+            $prefix = $this->ask($input, $output, '数据表前缀', 'xb_');
+        }
+        return [
+            'type' => 'sqlite',
+            'host' => '',
+            'port' => '',
+            'database' => InstallRunner::resolveSqlitePath($path),
+            'username' => '',
+            'password' => '',
+            'prefix' => $prefix !== '' ? $prefix : 'xb_',
+        ];
     }
 
     /**
@@ -386,11 +568,17 @@ class XbInstall extends Command
 
         $output->writeln('');
         $output->writeln('<info>数据库信息</info>');
-        $output->writeln('主机地址：' . ($database['host'] ?? ''));
-        $output->writeln('数据库端口：' . ($database['port'] ?? ''));
-        $output->writeln('数据库名称：' . ($database['database'] ?? ''));
-        $output->writeln('数据库用户名：' . ($database['username'] ?? ''));
-        $output->writeln('数据库密码：' . ($database['password'] ?? ''));
+        $isSqlite = ($database['type'] ?? 'mysql') === 'sqlite';
+        $output->writeln('数据库类型：' . ($isSqlite ? 'SQLite' : 'MySQL'));
+        if ($isSqlite) {
+            $output->writeln('数据库文件：' . ($database['database'] ?? ''));
+        } else {
+            $output->writeln('主机地址：' . ($database['host'] ?? ''));
+            $output->writeln('数据库端口：' . ($database['port'] ?? ''));
+            $output->writeln('数据库名称：' . ($database['database'] ?? ''));
+            $output->writeln('数据库用户名：' . ($database['username'] ?? ''));
+            $output->writeln('数据库密码：' . ($database['password'] ?? ''));
+        }
         $output->writeln('数据表前缀：' . ($database['prefix'] ?? ''));
 
         $output->writeln('');

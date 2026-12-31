@@ -39,11 +39,15 @@ trait InputColumn
         }
         /** @var TableColumn|InputText */
         $component = $this->addColumn($name, $label, $option);
-        $component->quickEdit([
+        $config = [
             'type' => 'input-text',
             'saveImmediately' => true,
             ...$quickEdit,
-        ]);
+        ];
+        // 无快捷保存权限时保持普通文本列
+        if ($this->hasApiPermission($this->resolveColumnEditApi($config))) {
+            $component->quickEdit($config);
+        }
         return $component;
     }
 
@@ -62,13 +66,17 @@ trait InputColumn
     {
         /** @var TableColumn|InputText */
         $component = $this->addColumn($name, $label);
-        $component->quickEdit([
+        $config = [
             'type' => 'input-text',
             'saveImmediately' => [
                 'api' => $api,
             ],
             ...$quickEdit,
-        ]);
+        ];
+        // 无快捷保存权限时保持普通文本列
+        if ($this->hasApiPermission($this->resolveColumnEditApi($config))) {
+            $component->quickEdit($config);
+        }
         return $component;
     }
 }

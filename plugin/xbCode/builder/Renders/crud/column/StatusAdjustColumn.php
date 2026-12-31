@@ -68,13 +68,17 @@ trait StatusAdjustColumn
             'gap' => (string) ($config['gap'] ?? '0px'),
         ]);
         // 状态在左，调整按钮紧随其右（标签自带左右内边距，按钮再补 2px 即贴合）
-        $component->body([
+        $body = [
             Mapping::make()
                 ->name($name)
                 ->map($maps)
                 ->get(),
-            $this->statusAdjustButton($name, $options, $api, $config),
-        ]);
+        ];
+        // 无保存接口权限时只展示状态标签，不渲染调整入口
+        if ($this->hasApiPermission($api)) {
+            $body[] = $this->statusAdjustButton($name, $options, $api, $config);
+        }
+        $component->body($body);
         $component->width(150);
         return $component;
     }

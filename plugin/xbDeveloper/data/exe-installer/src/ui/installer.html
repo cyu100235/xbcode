@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xbCode 安装程序</title>
+<style>
+    :root {
+        --primary: #1268e8;
+        --primary-2: #2ea8ff;
+        --primary-dark: #0b50c4;
+        --ink: #1f2937;
+        --ink-2: #4b5563;
+        --ink-3: #8b95a7;
+        --line: #e2eaf6;
+        --bg: #f3f7fd;
+        --card: #ffffff;
+        --ok: #16a34a;
+        --danger: #dc2626;
+        --radius: 14px;
+        --shadow: 0 12px 34px rgba(16, 58, 122, .08);
+    }
+    * { box-sizing: border-box; }
+    .is-hidden { display: none !important; }
+    body.update-mode .steps { display: none; }
+    html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        font-family: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+    }
+    button, input, select { font-family: inherit; }
+    #app { display: flex; width: 100%; height: 100%; }
+
+    /* 左侧品牌栏 */
+    .sidebar {
+        width: 264px;
+        flex: 0 0 264px;
+        position: relative;
+        padding: 34px 26px 26px;
+        color: #fff;
+        background:
+            radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,.14), transparent 55%),
+            radial-gradient(140% 120% at 110% 100%, rgba(56, 168, 255, .48), transparent 60%),
+            linear-gradient(160deg, #062a6e 0%, #0a479f 48%, #0f6ad6 100%);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    .sidebar::after {
+        content: "";
+        position: absolute;
+        right: -90px;
+        bottom: -110px;
+        width: 260px;
+        height: 260px;
+        border-radius: 50%;
+        border: 34px solid rgba(255,255,255,.06);
+        pointer-events: none;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-icon {
+        width: 56px; height: 56px;
+        border-radius: 16px;
+        background: rgba(255,255,255,.16);
+        border: 1px solid rgba(255,255,255,.28);
+        box-shadow: 0 10px 24px rgba(15, 23, 42, .25);
+        display: flex; align-items: center; justify-content: center;
+        overflow: hidden;
+        flex: 0 0 56px;
+    }
+    .brand-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .brand-icon .fallback { font-size: 26px; font-weight: 800; letter-spacing: -1px; }
+    .brand-title { font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: .2px; }
+    .brand-sub { font-size: 12px; opacity: .78; margin-top: 4px; letter-spacing: .6px; }
+    .brand-meta { margin-top: 10px; font-size: 11px; opacity: .62; }
+
+    .steps { list-style: none; margin: 42px 0 0; padding: 0; position: relative; z-index: 1; }
+    .steps li {
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 0 0 30px;
+        transition: opacity .3s ease;
+        opacity: .55;
+    }
+    .steps li:last-child { padding-bottom: 0; }
+    .steps li::before {
+        content: "";
+        position: absolute;
+        left: 13px;
+        top: 28px;
+        bottom: 2px;
+        width: 2px;
+        background: rgba(255,255,255,.22);
+    }
+    .steps li:last-child::before { display: none; }
+    .step-dot {
+        width: 28px; height: 28px; flex: 0 0 28px;
+        border-radius: 50%;
+        border: 2px solid rgba(255,255,255,.45);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 12px; font-weight: 700;
+        transition: all .3s ease;
+        background: rgba(15, 23, 42, .08);
+    }
+    .step-info { padding-top: 3px; }
+    .step-name { font-size: 14px; font-weight: 600; letter-spacing: .2px; }
+    .step-desc { font-size: 11px; opacity: .72; margin-top: 3px; }
+    .steps li.active { opacity: 1; }
+    .steps li.active .step-dot {
+        background: #fff; color: var(--primary-dark);
+        border-color: #fff;
+        box-shadow: 0 0 0 5px rgba(255,255,255,.16);
+    }
+    .steps li.done { opacity: .9; }
+    .steps li.done .step-dot { background: rgba(255,255,255,.92); color: var(--primary-dark); border-color: transparent; font-size: 0; }
+    .steps li.done .step-dot::after { content: "✓"; font-size: 14px; font-weight: 800; }
+    .sidebar-foot {
+        margin-top: auto;
+        font-size: 11px;
+        opacity: .6;
+        line-height: 1.7;
+        position: relative;
+        z-index: 1;
+    }
+
+    /* 右侧内容 */
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100%; position: relative; }
+    .main::before {
+        content: "";
+        position: absolute; inset: 0;
+        background:
+            radial-gradient(60% 50% at 100% 0%, rgba(22, 119, 255, .08), transparent 70%),
+            radial-gradient(50% 40% at 0% 100%, rgba(46, 168, 255, .07), transparent 70%);
+        pointer-events: none;
+    }
+    .panel-wrap { position: relative; z-index: 1; flex: 1; min-height: 0; padding: 32px 38px 0; overflow-y: auto; overflow-x: hidden; }
+    .panel-wrap::-webkit-scrollbar { width: 8px; }
+    .panel-wrap::-webkit-scrollbar-thumb { background: #cfd9ea; border-radius: 8px; }
+    .panel { display: none; animation: panelIn .32s cubic-bezier(.22,.8,.3,1); }
+    .panel.active { display: block; }
+    @keyframes panelIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    .panel-head h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.2px; }
+    .panel-head p { margin: 8px 0 0; color: var(--ink-2); font-size: 13px; line-height: 1.7; }
+
+    .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 22px 24px;
+        margin-top: 20px;
+    }
+    .card.card-compact {
+        padding-top: 18px;
+        padding-bottom: 14px;
+    }
+    .card-title {
+        display: flex; align-items: center; gap: 8px;
+        font-size: 14px; font-weight: 700; margin: 0 0 14px;
+    }
+    .card-title .dot { width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--primary-2)); }
+    .card-title .hint { font-weight: 400; color: var(--ink-3); font-size: 12px; margin-left: 4px; }
+
+    .field-row { display: flex; align-items: center; gap: 16px; padding: 9px 0; }
+    .field-row + .field-row { border-top: 1px dashed #eef1f7; }
+    .field-row.field-row-tight { padding-top: 2px; }
+    .field-label { width: 138px; flex: 0 0 138px; font-size: 13px; color: var(--ink-2); }
+    .field-label.field-label-sm { width: 74px; flex: 0 0 74px; }
+    .field-label .req { color: var(--danger); margin-left: 3px; }
+    .field-control { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+    .field-control.field-control-sm { max-width: 120px; }
+    .field-control.field-control-prefix { max-width: 130px; }
+    .input, .select {
+        height: 38px;
+        width: 100%;
+        border: 1px solid #dbe1ec;
+        border-radius: 10px;
+        padding: 0 12px;
+        font-size: 13px;
+        color: var(--ink);
+        background: #fff;
+        outline: none;
+        transition: border-color .18s, box-shadow .18s, background .18s;
+        user-select: text;
+    }
+    .input:hover, .select:hover { border-color: #c3cde3; }
+    .input:focus, .select:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(22, 119, 255, .16);
+    }
+    .input::placeholder { color: #b3bccd; }
+    .input[disabled] { background: #f6f8fc; color: var(--ink-3); }
+    .field-suffix { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+    .pwd-wrap { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+    .pwd-wrap .input { padding-right: 40px; }
+    .pwd-eye {
+        position: absolute;
+        right: 5px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 30px;
+        height: 30px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        border-radius: 8px;
+        background: transparent;
+        color: #8a97ad;
+        cursor: pointer;
+        padding: 0;
+        transition: background .16s, color .16s;
+    }
+    .pwd-eye:hover { background: #eef3fb; color: var(--primary); }
+    .pwd-eye:focus-visible { outline: 2px solid rgba(22, 119, 255, .45); outline-offset: 1px; }
+    .pwd-eye.showing { color: var(--primary); }
+    #installDir { flex: 1 1 0; width: auto; min-width: 0; }
+    #btnBrowse { flex: 0 0 auto; min-width: 88px; height: 38px; padding: 0 16px; }
+    .field-note { font-size: 12px; color: var(--ink-3); line-height: 1.6; margin-top: 6px; padding-left: 154px; }
+
+    .btn {
+        height: 40px;
+        padding: 0 22px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        font-size: 13.5px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        transition: transform .12s ease, box-shadow .2s ease, background .2s ease, border-color .2s ease;
+        outline: none;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+        color: #fff;
+        background: linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 100%);
+        box-shadow: 0 10px 22px rgba(22, 119, 255, .30);
+    }
+    .btn-primary:hover { box-shadow: 0 12px 26px rgba(22, 119, 255, .40); filter: brightness(1.04); }
+    .btn-ghost { background: #fff; border-color: #d8deea; color: var(--ink-2); }
+    .btn-ghost:hover { border-color: #bcc7dd; background: #f9fbff; }
+    .btn-soft { background: #e8f2ff; color: var(--primary-dark); border-color: #cfe3ff; }
+    .btn-soft:hover { background: #d9e9ff; }
+    .btn[disabled] { cursor: not-allowed; opacity: .55; box-shadow: none; transform: none; }
+    #btnFinish { min-width: 132px; }
+
+    .actions {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 18px 38px 24px;
+        gap: 12px;
+        position: relative; z-index: 1;
+    }
+    .actions .spacer { flex: 1; }
+    .actions .tip { font-size: 12px; color: var(--ink-3); }
+
+    /* 目录页 */
+    .welcome-hero { display: flex; gap: 16px; align-items: center; margin-top: 22px; padding: 20px 22px; border-radius: var(--radius); background: linear-gradient(135deg, #e8f2ff, #f1f7ff); border: 1px solid #d4e5ff; }
+    .welcome-hero .icon-box { width: 52px; height: 52px; border-radius: 14px; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(22,119,255,.16); overflow: hidden; flex: 0 0 52px; }
+    .welcome-hero .icon-box img { width: 100%; height: 100%; object-fit: cover; }
+    .welcome-hero h3 { margin: 0 0 4px; font-size: 15px; }
+    .welcome-hero p { margin: 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.6; }
+
+    /* 分段选择 */
+    .segmented { display: inline-flex; background: #edf2f9; border-radius: 10px; padding: 3px; gap: 3px; }
+    .segmented button {
+        border: none; background: transparent; padding: 7px 16px; border-radius: 8px;
+        font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; transition: all .18s;
+    }
+    .segmented button.active { background: #fff; color: var(--primary-dark); box-shadow: 0 2px 8px rgba(31,41,55,.1); }
+
+    /* 开关 */
+    .switch { position: relative; display: inline-block; width: 42px; height: 24px; flex: 0 0 42px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch .slider { position: absolute; inset: 0; background: #cfd9ea; border-radius: 24px; transition: .2s; cursor: pointer; }
+    .switch .slider::before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .switch input:checked + .slider { background: linear-gradient(135deg, var(--primary), var(--primary-2)); }
+    .switch input:checked + .slider::before { transform: translateX(18px); }
+
+    .sub-section { margin-top: 14px; padding: 10px 16px; border-radius: 10px; background: #f5f9ff; border: 1px solid #e4eefc; }
+    .sub-section.hidden { display: none; }
+    .sub-section .field-label { width: 120px; flex: 0 0 120px; }
+    .sub-section .field-label.field-label-sm { width: 74px; flex: 0 0 74px; }
+
+    .inline-error {
+        margin-top: 14px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #b91c1c;
+        font-size: 12.5px;
+        display: none;
+        line-height: 1.6;
+    }
+    .inline-error.show { display: block; }
+
+    /* 安装进度 */
+    .progress-card { margin-top: 24px; }
+    .progress-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .progress-title { font-size: 14px; font-weight: 700; }
+    .progress-percent { font-size: 26px; font-weight: 800; background: linear-gradient(135deg, var(--primary), var(--primary-2)); -webkit-background-clip: text; background-clip: text; color: transparent; font-variant-numeric: tabular-nums; }
+    .progress-track { height: 10px; border-radius: 99px; background: #e2ebf8; overflow: hidden; position: relative; }
+    .progress-bar {
+        height: 100%; width: 0%;
+        border-radius: 99px;
+        background: linear-gradient(90deg, var(--primary), var(--primary-2));
+        transition: width .35s ease;
+        position: relative;
+    }
+    .progress-bar::after {
+        content: ""; position: absolute; inset: 0;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+        animation: shimmer 1.4s infinite;
+    }
+    @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+    .progress-sub { margin-top: 10px; font-size: 12.5px; color: var(--ink-2); display: flex; justify-content: space-between; }
+    .terminal {
+        margin-top: 18px;
+        background: #0a1930;
+        border-radius: 14px;
+        padding: 16px 18px;
+        height: 250px;
+        overflow-y: auto;
+        font-family: "Cascadia Code", "Consolas", "Courier New", monospace;
+        font-size: 12.5px;
+        line-height: 1.85;
+        color: #d6e4f7;
+        user-select: text;
+        box-shadow: inset 0 2px 10px rgba(0,0,0,.35);
+    }
+    .terminal::-webkit-scrollbar { width: 8px; }
+    .terminal::-webkit-scrollbar-thumb { background: #2a4166; border-radius: 8px; }
+    .terminal .line { white-space: pre-wrap; word-break: break-all; }
+    .terminal .line::before { content: "› "; color: #60c8ff; }
+    .terminal .line.ok { color: #86efac; }
+    .terminal .line.err { color: #fca5a5; }
+    .error-box {
+        display: none;
+        margin-top: 18px;
+        padding: 18px 20px;
+        border-radius: 14px;
+        background: #fff5f5;
+        border: 1px solid #fecaca;
+    }
+    .error-box.show { display: block; }
+    .error-box h3 { margin: 0 0 6px; font-size: 15px; color: #b91c1c; }
+    .error-box p { margin: 0; font-size: 13px; color: #7f1d1d; line-height: 1.7; white-space: pre-wrap; word-break: break-all; }
+    .error-actions { margin-top: 14px; display: flex; gap: 10px; }
+
+    /* 完成页 */
+    .done-head { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+    .check-circle {
+        width: 56px; height: 56px; border-radius: 50%;
+        background: linear-gradient(135deg, #22c55e, #16a34a);
+        box-shadow: 0 10px 24px rgba(22, 163, 74, .3);
+        display: flex; align-items: center; justify-content: center;
+        animation: pop .45s cubic-bezier(.2,1.4,.4,1);
+        flex: 0 0 56px;
+    }
+    @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .check-circle svg { width: 28px; height: 28px; }
+    .done-head h1 { margin: 0; font-size: 24px; }
+    .done-head p { margin: 6px 0 0; color: var(--ink-2); font-size: 13px; }
+    .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+    .summary-item { background: #f5f9ff; border: 1px solid #e1ecfb; border-radius: 12px; padding: 12px 14px; min-width: 0; }
+    .summary-item .k { font-size: 11.5px; color: var(--ink-3); margin-bottom: 5px; }
+    .summary-item .v { font-size: 13.5px; font-weight: 600; word-break: break-all; user-select: text; }
+    .summary-item.wide { grid-column: 1 / -1; }
+    .run-option {
+        margin-top: 18px;
+        display: flex; align-items: center; gap: 10px;
+        padding: 14px 16px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #e8f2ff, #f1f7ff);
+        border: 1px solid #d4e5ff;
+        cursor: pointer;
+    }
+    .run-option input { width: 17px; height: 17px; accent-color: var(--primary); cursor: pointer; }
+    .run-option .t { font-size: 13.5px; font-weight: 600; }
+    .run-option .d { font-size: 12px; color: var(--ink-3); margin-left: auto; }
+
+    /* 确认弹窗 */
+    .modal-mask {
+        position: fixed; inset: 0; background: rgba(15, 23, 42, .45);
+        display: none; align-items: center; justify-content: center; z-index: 50;
+        backdrop-filter: blur(2px);
+    }
+    .modal-mask.show { display: flex; animation: fadeIn .18s ease; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .modal {
+        width: 420px; background: #fff; border-radius: 16px; padding: 24px;
+        box-shadow: 0 30px 60px rgba(15, 23, 42, .28);
+        animation: modalIn .24s cubic-bezier(.2,1,.3,1);
+    }
+    @keyframes modalIn { from { transform: translateY(12px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+    .modal h3 { margin: 0 0 8px; font-size: 17px; }
+    .modal p { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.7; word-break: break-all; }
+    .modal .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    .toast {
+        position: fixed; top: 20px; left: 50%; transform: translate(-50%, -20px);
+        background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 10px;
+        font-size: 13px; opacity: 0; transition: all .25s; z-index: 80; pointer-events: none;
+        box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div id="app">
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">
+                <img id="brandIcon" alt="icon" class="is-hidden">
+                <span class="fallback" id="brandFallback">Xb</span>
+            </div>
+            <div>
+                <div class="brand-title" id="brandTitle">xbCode</div>
+                <div class="brand-sub">桌面安装程序</div>
+                <div class="brand-meta" id="brandVersion"></div>
+            </div>
+        </div>
+        <ol class="steps">
+            <li id="stepNav1" class="active">
+                <span class="step-dot">1</span>
+                <span class="step-info">
+                    <div class="step-name">选择安装目录</div>
+                    <div class="step-desc">自定义程序安装位置</div>
+                </span>
+            </li>
+            <li id="stepNav2">
+                <span class="step-dot">2</span>
+                <span class="step-info">
+                    <div class="step-name">系统配置</div>
+                    <div class="step-desc">数据库、缓存与站点信息</div>
+                </span>
+            </li>
+            <li id="stepNav3">
+                <span class="step-dot">3</span>
+                <span class="step-info">
+                    <div class="step-name">安装部署</div>
+                    <div class="step-desc">释放程序并初始化系统</div>
+                </span>
+            </li>
+            <li id="stepNav4">
+                <span class="step-dot">4</span>
+                <span class="step-info">
+                    <div class="step-name">安装完成</div>
+                    <div class="step-desc">立即运行并打开管理后台</div>
+                </span>
+            </li>
+        </ol>
+        <div class="sidebar-foot">
+            安装过程将引导您完成目录选择、<br>数据库与站点配置。<br>默认使用 SQLite，无需额外安装 MySQL。
+        </div>
+    </aside>
+
+    <main class="main">
+        <div class="panel-wrap" id="panelWrap">
+            <!-- 更新界面（检测到已安装时展示） -->
+            <section class="panel" id="panelUpdate">
+                <div class="panel-head">
+                    <h1>更新 <span id="updateHeroName">xbCode</span></h1>
+                    <p>检测到系统已安装该应用，可直接覆盖更新至新版本，现有数据与配置将完整保留。</p>
+                </div>
+                <div class="welcome-hero">
+                    <div class="icon-box"><img id="updateIcon" alt="" class="is-hidden"></div>
+                    <div>
+                        <h3>覆盖安装更新</h3>
+                        <p>点击「开始安装」将使用当前安装包覆盖旧版本程序文件，并保留数据库、站点配置、自动登录账号与桌面设置。</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-title"><span class="dot"></span>版本信息</div>
+                    <div class="summary-grid update-summary">
+                        <div class="summary-item">
+                            <div class="k">已安装版本</div>
+                            <div class="v" id="updateOldVersion">-</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="k">新版本</div>
+                            <div class="v" id="updateNewVersion">-</div>
+                        </div>
+                        <div class="summary-item wide">
+                            <div class="k">安装目录</div>
+                            <div class="v" id="updateDir">-</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 步骤 1 -->
+            <section class="panel active" id="panel1">
+                <div class="panel-head">
+                    <h1>欢迎使用 <span id="heroName">xbCode</span> 安装程序</h1>
+                    <p>安装过程将引导您完成目录选择、数据库与站点配置。默认使用 SQLite 数据库，无需额外安装 MySQL。</p>
+                </div>
+                <div class="welcome-hero">
+                    <div class="icon-box"><img id="heroIcon" alt="" class="is-hidden"></div>
+                    <div>
+                        <h3>单文件桌面部署</h3>
+                        <p>内置 PHP 运行时与管理后台，安装完成后可在系统托盘中常驻运行，并通过内置浏览器访问 <b>/backend</b> 管理后台。</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-title"><span class="dot"></span>安装目录</div>
+                    <div class="field-row field-row-tight">
+                        <div class="field-label">安装位置<span class="req">*</span></div>
+                        <div class="field-control">
+                            <input class="input" id="installDir" spellcheck="false" placeholder="例如 D:/test-install/xbcode">
+                            <button class="btn btn-soft" id="btnBrowse">浏览...</button>
+                        </div>
+                    </div>
+                    <div class="field-note">选择目录时会自动在末尾追加 xbcode 作为安装目录（如选择 D:/test-install 将填充 D:/test-install/xbcode）；您也可以直接手动修改完整安装路径及末尾的 xbcode 名称。请使用正斜杠 /，路径仅支持英文、数字及少量符号，且不能包含空格。</div>
+                    <div class="inline-error" id="err1"></div>
+                </div>
+            </section>
+
+            <!-- 步骤 2 -->
+            <section class="panel" id="panel2">
+                <div class="panel-head">
+                    <h1>系统配置</h1>
+                    <p>填写数据库、缓存与站点信息，默认配置可直接用于大多数安装场景，也可按需修改。</p>
+                </div>
+                <div class="card card-compact" id="cardDb">
+                    <div class="card-title"><span class="dot"></span>数据库设置 <span class="hint">默认使用 SQLite，无需额外安装 MySQL</span></div>
+                    <div class="field-row">
+                        <div class="field-label">数据库类型<span class="req">*</span></div>
+                        <div class="field-control">
+                            <div class="segmented" id="dbTypeSeg">
+                                <button type="button" data-value="sqlite" class="active">SQLite（推荐）</button>
+                                <button type="button" data-value="mysql">MySQL</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="sqliteFields">
+                        <div class="field-row">
+                            <div class="field-label">数据库路径<span class="req">*</span></div>
+                            <div class="field-control">
+                                <input class="input" id="sqlitePath" spellcheck="false" value="data/db">
+                                <span class="field-suffix">目录自动落为 xbcode.sqlite</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="mysqlFields" class="sub-section hidden">
+                        <div class="field-row">
+                            <div class="field-label">主机地址<span class="req">*</span></div>
+                            <div class="field-control"><input class="input" id="dbHost" spellcheck="false" value="127.0.0.1"></div>
+                            <div class="field-label field-label-sm">端口<span class="req">*</span></div>
+                            <div class="field-control field-control-sm"><input class="input" id="dbPort" spellcheck="false" value="3306"></div>
+                        </div>
+                        <div class="field-row">
+                            <div class="field-label">数据库名称<span class="req">*</span></div>
+                            <div class="field-control"><input class="input" id="dbName" spellcheck="false" placeholder="例如 xbcode"></div>
+                        </div>
+                        <div class="field-row">
+                            <div class="field-label">数据库用户<span class="req">*</span></div>
+                            <div class="field-control"><input class="input" id="dbUser" spellcheck="false" value="root"></div>
+                            <div class="field-label field-label-sm">密码<span class="req">*</span></div>
+                            <div class="field-control"><input class="input" id="dbPass" type="password" spellcheck="false"></div>
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div class="field-label">数据表前缀<span class="req">*</span></div>
+                        <div class="field-control"><input class="input" id="dbPrefix" spellcheck="false" value="xb_"></div>
+                    </div>
+                </div>
+
+                <div class="card card-compact" id="cardRedis">
+                    <div class="card-title"><span class="dot"></span>缓存设置</div>
+                    <div class="field-row">
+                        <div class="field-label">启用 Redis 缓存</div>
+                        <div class="field-control">
+                            <label class="switch"><input type="checkbox" id="redisEnabled"><span class="slider"></span></label>
+                            <span class="field-suffix">默认关闭，使用文件缓存</span>
+                        </div>
+                    </div>
+                    <div id="redisFields" class="sub-section hidden">
+                        <div class="field-row">
+                            <div class="field-label">Redis 地址</div>
+                            <div class="field-control"><input class="input" id="redisHost" spellcheck="false" value="127.0.0.1"></div>
+                            <div class="field-label field-label-sm">端口</div>
+                            <div class="field-control field-control-sm"><input class="input" id="redisPort" spellcheck="false" value="6379"></div>
+                        </div>
+                        <div class="field-row">
+                            <div class="field-label">Redis 密码</div>
+                            <div class="field-control"><input class="input" id="redisPass" type="password" spellcheck="false" placeholder="可留空"></div>
+                            <div class="field-label field-label-sm">前缀</div>
+                            <div class="field-control field-control-prefix"><input class="input" id="redisPrefix" spellcheck="false" value="xb_"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card card-compact" id="cardSite">
+                    <div class="card-title" id="siteCardTitle"><span class="dot"></span>站点设置</div>
+                    <div class="field-row" id="siteInfoRow">
+                        <div class="field-label">站点名称<span class="req">*</span></div>
+                        <div class="field-control"><input class="input" id="webName" spellcheck="false" value="积木云"></div>
+                        <div class="field-label field-label-sm">站点域名<span class="req">*</span></div>
+                        <div class="field-control"><input class="input" id="webUrl" spellcheck="false" value="http://localhost"></div>
+                    </div>
+                    <div class="field-row">
+                        <div class="field-label">管理员账号<span class="req">*</span></div>
+                        <div class="field-control"><input class="input" id="adminUser" spellcheck="false" value="admin"></div>
+                        <div class="field-label field-label-sm">管理员密码<span class="req">*</span></div>
+                        <div class="field-control"><div class="pwd-wrap"><input class="input" id="adminPass" type="password" spellcheck="false" value="123456"><button type="button" class="pwd-eye" id="adminPassEye" title="显示密码" aria-label="显示密码" aria-pressed="false"></button></div></div>
+                    </div>
+                    <div class="inline-error" id="err2"></div>
+                </div>
+            </section>
+
+            <!-- 步骤 3 -->
+            <section class="panel" id="panel3">
+                <div class="panel-head">
+                    <h1 id="progressTitle">正在安装</h1>
+                    <p id="progressDesc">正在释放程序文件并初始化系统，请稍候，此过程可能需要几十秒。</p>
+                </div>
+                <div class="card progress-card">
+                    <div class="progress-top">
+                        <div class="progress-title" id="stageText">准备安装...</div>
+                        <div class="progress-percent" id="percentText">0%</div>
+                    </div>
+                    <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+                    <div class="progress-sub">
+                        <span>安装目录：<b id="progressDir"></b></span>
+                        <span id="stepHint">步骤 1 / 3</span>
+                    </div>
+                    <div class="terminal" id="terminal"></div>
+                    <div class="error-box" id="errorBox">
+                        <h3 id="errorTitle">安装失败</h3>
+                        <p id="errorMessage"></p>
+                        <div class="error-actions">
+                            <button class="btn btn-ghost" id="btnBackFromError">返回修改配置</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 步骤 4 -->
+            <section class="panel" id="panel4">
+                <div class="done-head">
+                    <div class="check-circle">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                    </div>
+                    <div>
+                        <h1 id="doneTitle">安装完成</h1>
+                        <p id="doneDesc">系统已安装成功，以下是安装相关信息。您可以立即运行服务并打开管理后台。</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="summary-grid">
+                        <div class="summary-item wide">
+                            <div class="k" id="sumUrlLabel">后台地址</div>
+                            <div class="v" id="sumAdminUrl">-</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="k" id="sumUserLabel">管理员账号</div>
+                            <div class="v" id="sumUser">-</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="k" id="sumPassLabel">管理员密码</div>
+                            <div class="v" id="sumPass">-</div>
+                        </div>
+                        <div class="summary-item wide">
+                            <div class="k">安装目录</div>
+                            <div class="v" id="sumDir">-</div>
+                        </div>
+                    </div>
+                    <label class="run-option">
+                        <input type="checkbox" id="runNow" checked>
+                        <span>
+                            <span class="t">立即运行服务并打开管理后台</span>
+                        </span>
+                        <span class="d">启动后关闭窗口将最小化到系统托盘</span>
+                    </label>
+                </div>
+            </section>
+        </div>
+
+        <div class="actions" id="actionBar">
+            <div id="actionLeft"></div>
+            <div class="spacer"></div>
+            <div id="actionRight"></div>
+        </div>
+    </main>
+</div>
+
+<div class="modal-mask" id="confirmMask">
+    <div class="modal">
+        <h3>安装目录非空</h3>
+        <p>检测到目标目录中已存在文件：<br><b id="confirmDir"></b><br><br>继续安装不会删除其中已有文件，是否继续？</p>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" id="confirmCancel">返回修改</button>
+            <button class="btn btn-primary" id="confirmOk">继续安装</button>
+        </div>
+    </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+    'use strict';
+
+    var bridge = window.chrome && window.chrome.webview;
+    var state = {
+        step: 1,
+        dbType: 'sqlite',
+        installing: false,
+        isWeb: false,
+        installDir: 'C:/XbCodeApp/xbcode',
+        updateMode: false,
+        autoUpdate: false,
+        installedDir: '',
+        installedVersion: '',
+        installedName: '',
+        initMeta: {},
+        lastResult: null
+    };
+
+    var $ = function (id) { return document.getElementById(id); };
+    var toastTimer = null;
+    function toast(msg) {
+        var el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+    }
+    function clean(v) { return String(v == null ? '' : v).replace(/[\r\n]+/g, ' '); }
+    function send(text) {
+        if (!bridge) { return; }
+        bridge.postMessage(text);
+    }
+
+    function setIcon(url) {
+        if (!url) { return; }
+        var imgs = [$('brandIcon'), $('heroIcon'), $('updateIcon')];
+        imgs.forEach(function (img) {
+            img.src = url;
+            img.classList.remove('is-hidden');
+        });
+        var fb = $('brandFallback');
+        if (fb) { fb.classList.add('is-hidden'); }
+    }
+
+    function goStep(step) {
+        state.step = step;
+        var upPanel = $('panelUpdate');
+        if (upPanel) { upPanel.classList.remove('active'); }
+        for (var i = 1; i <= 4; i++) {
+            $('panel' + i).classList.toggle('active', i === step);
+            var nav = $('stepNav' + i);
+            nav.classList.toggle('active', i === step);
+            nav.classList.toggle('done', i < step);
+        }
+        $('panelWrap').scrollTop = 0;
+        renderActions();
+    }
+
+    function showUpdatePanel() {
+        state.step = 0;
+        for (var i = 1; i <= 4; i++) { $('panel' + i).classList.remove('active'); }
+        $('panelUpdate').classList.add('active');
+        $('panelWrap').scrollTop = 0;
+        renderActions();
+    }
+
+    function applyUpdateMode(evt) {
+        state.updateMode = true;
+        state.installedDir = normalizeBaseDir(evt.installedDir || '');
+        state.installedVersion = clean(evt.installedVersion || '');
+        state.installedName = clean(evt.installedName || '');
+        if (state.installedDir) {
+            state.installDir = state.installedDir;
+            $('installDir').value = state.installedDir;
+        }
+        document.body.classList.add('update-mode');
+        var sub = document.querySelector('.brand-sub');
+        if (sub) { sub.textContent = '程序更新'; }
+        var foot = document.querySelector('.sidebar-foot');
+        if (foot) {
+            foot.innerHTML = '检测到系统已安装该应用，点击开始安装将覆盖程序文件，<br>现有数据、配置与自动登录账号保持不变。';
+        }
+        var name = (state.initMeta && state.initMeta.name) || state.installedName || 'xbCode';
+        var version = (state.initMeta && state.initMeta.version) || '';
+        $('updateHeroName').textContent = name;
+        $('updateOldVersion').textContent = state.installedVersion || '-';
+        $('updateNewVersion').textContent = version || '-';
+        $('updateDir').textContent = state.installedDir || '-';
+        var runText = document.querySelector('.run-option .t');
+        if (runText) { runText.textContent = '立即运行更新后的程序'; }
+        document.title = name + ' 更新程序';
+        showUpdatePanel();
+    }
+
+    function startUpdate() {
+        if (!state.updateMode) { return; }
+        var dir = normalizeBaseDir(state.installedDir || state.installDir || '');
+        if (!dir) { toast('未检测到已安装目录'); return; }
+        if (!bridge) { toast('当前环境不支持安装通信'); return; }
+        var btn = $('btnStartUpdate');
+        if (btn) { btn.disabled = true; }
+        send('update\n' + dir);
+    }
+
+    function renderActions() {
+        var left = $('actionLeft');
+        var right = $('actionRight');
+        left.innerHTML = '';
+        right.innerHTML = '';
+        if (state.updateMode && state.step === 0) {
+            left.innerHTML = '<span class="tip">更新不会删除现有数据与配置</span>';
+            right.innerHTML = '<button class="btn btn-primary" id="btnStartUpdate">开始安装</button>';
+            $('btnStartUpdate').onclick = startUpdate;
+            return;
+        }
+        if (state.step === 1) {
+            left.innerHTML = '<span class="tip">安装过程不会修改系统注册表与系统目录</span>';
+            right.innerHTML = '<button class="btn btn-primary" id="btnNext1">下一步</button>';
+            $('btnNext1').onclick = nextFromStep1;
+        } else if (state.step === 2) {
+            left.innerHTML = '<button class="btn btn-ghost" id="btnPrev2">上一步</button>';
+            right.innerHTML = '<button class="btn btn-primary" id="btnStartInstall">开始安装</button>';
+            $('btnPrev2').onclick = function () { goStep(1); };
+            $('btnStartInstall').onclick = startInstall;
+        } else if (state.step === 3) {
+            left.innerHTML = '<span class="tip">请勿关闭安装程序，安装尚未完成</span>';
+            right.innerHTML = '';
+        } else if (state.step === 4) {
+            right.innerHTML = '<button class="btn btn-primary" id="btnFinish">完成</button>';
+            $('btnFinish').onclick = finishInstall;
+        }
+    }
+
+    function normalizeBaseDir(input) {
+        var dir = clean(input).trim();
+        if (!dir) { return ''; }
+        dir = dir.replace(/\\/g, '/');
+        while (dir.indexOf('//') >= 0) { dir = dir.replace(/\/\//g, '/'); }
+        while (dir.length > 3 && dir.charAt(dir.length - 1) === '/') { dir = dir.slice(0, -1); }
+        if (/^[A-Za-z]:$/.test(dir)) { dir += '/'; }
+        return dir;
+    }
+    function finalInstallDir(base) {
+        var dir = normalizeBaseDir(base);
+        if (!dir) { return ''; }
+        var trimmed = dir.replace(/\/+$/, '');
+        if (!trimmed) { return dir; }
+        var parts = trimmed.split('/');
+        var last = parts[parts.length - 1].toLowerCase();
+        if (last === 'xbcode') { return dir; }
+        return trimmed + '/xbcode';
+    }
+    function validateStep1() {
+        var dir = normalizeBaseDir($('installDir').value);
+        if (!dir) { return '请填写安装目录'; }
+        if (!/^[A-Za-z]:\//.test(dir)) { return '请输入带盘符的绝对路径，如 D:/test-install/xbcode'; }
+        if (/[^\x20-\x7E]/.test(dir)) { return '安装目录不能包含中文或特殊字符'; }
+        if (/\s/.test(dir)) { return '安装目录不能包含空格'; }
+        if (/[^A-Za-z0-9\/:\-_.]/.test(dir)) { return '安装目录只能包含字母、数字、点、横线和下划线'; }
+        var segs = dir.split('/');
+        for (var i = 1; i < segs.length; i++) {
+            if (segs[i] === '..') { return '安装目录不能包含 .. 路径片段'; }
+        }
+        $('installDir').value = dir;
+        return '';
+    }
+
+    function nextFromStep1() {
+        var err = validateStep1();
+        var box = $('err1');
+        if (err) { box.textContent = err; box.classList.add('show'); return; }
+        box.classList.remove('show');
+        state.installDir = normalizeBaseDir($('installDir').value);
+        $('progressDir').textContent = state.installDir;
+        goStep(2);
+    }
+
+    function syncDbType() {
+        var btns = $('dbTypeSeg').querySelectorAll('button');
+        btns.forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-value') === state.dbType); });
+        $('sqliteFields').classList.toggle('hidden', state.dbType !== 'sqlite');
+        $('mysqlFields').classList.toggle('hidden', state.dbType === 'sqlite');
+    }
+    $('dbTypeSeg').querySelectorAll('button').forEach(function (b) {
+        b.onclick = function () { state.dbType = b.getAttribute('data-value'); syncDbType(); };
+    });
+    $('redisEnabled').onchange = function () {
+        $('redisFields').classList.toggle('hidden', !$('redisEnabled').checked);
+    };
+
+    function validateStep2() {
+        var err = '';
+        if (!state.isWeb) {
+            if (state.dbType === 'sqlite') {
+                var path = clean($('sqlitePath').value).trim();
+                if (!path) { err = '请输入 SQLite 数据库文件路径'; }
+                else if (path === ':memory:') { err = 'SQLite 不支持使用 :memory: 内存库'; }
+                else if (/[^\x20-\x7E]/.test(path)) { err = 'SQLite 数据库路径仅支持 ASCII 字符'; }
+                else if (/\s/.test(path)) { err = 'SQLite 数据库路径不能包含空格'; }
+            } else {
+                if (!clean($('dbHost').value).trim()) { err = '请输入数据库主机地址'; }
+                else if (!/^\d+$/.test(clean($('dbPort').value).trim()) || +clean($('dbPort').value) < 1 || +clean($('dbPort').value) > 65535) { err = '数据库端口必须是 1-65535 的数字'; }
+                else if (!clean($('dbName').value).trim()) { err = '请输入数据库名称'; }
+                else if (!clean($('dbUser').value).trim()) { err = '请输入数据库用户名'; }
+                else if (!clean($('dbPass').value)) { err = '请输入数据库密码'; }
+            }
+            if (!err && !clean($('dbPrefix').value).trim()) { err = '数据表前缀不能为空'; }
+            if (!err && $('redisEnabled').checked) {
+                if (!clean($('redisHost').value).trim()) { err = '请输入 Redis 主机地址'; }
+                else if (!/^\d+$/.test(clean($('redisPort').value).trim()) || +clean($('redisPort').value) < 1 || +clean($('redisPort').value) > 65535) { err = 'Redis 端口必须是 1-65535 的数字'; }
+                else if (!clean($('redisPrefix').value).trim()) { err = 'Redis 前缀不能为空'; }
+            }
+            if (!err && !clean($('webName').value).trim()) { err = '站点名称不能为空'; }
+            if (!err) {
+                var url = clean($('webUrl').value).trim();
+                if (!/^https?:\/\//.test(url)) { err = '站点域名需以 http:// 或 https:// 开头'; }
+            }
+        }
+        if (!err && clean($('adminUser').value).trim().length < 5) { err = '管理员账号长度不能小于 5 位'; }
+        if (!err) {
+            var pwLen = clean($('adminPass').value).length;
+            if (pwLen < 6 || pwLen > 20) { err = '管理员密码长度需在 6-20 位之间'; }
+        }
+        return err;
+    }
+
+    function buildInstallMessage(force) {
+        var fields = [
+            'install',
+            clean(state.installDir),
+            state.dbType,
+            clean($('sqlitePath').value).trim(),
+            clean($('dbPrefix').value).trim(),
+            clean($('dbHost').value).trim(),
+            clean($('dbPort').value).trim(),
+            clean($('dbName').value).trim(),
+            clean($('dbUser').value).trim(),
+            clean($('dbPass').value),
+            $('redisEnabled').checked ? '1' : '0',
+            clean($('redisHost').value).trim(),
+            clean($('redisPort').value).trim(),
+            clean($('redisPass').value),
+            clean($('redisPrefix').value).trim(),
+            clean($('webName').value).trim(),
+            clean($('webUrl').value).trim(),
+            clean($('adminUser').value).trim(),
+            clean($('adminPass').value),
+            force ? '1' : '0'
+        ];
+        return fields.join('\n');
+    }
+
+    function startInstall() {
+        var err = validateStep2();
+        var box = $('err2');
+        if (err) { box.textContent = err; box.classList.add('show'); return; }
+        box.classList.remove('show');
+        if (!bridge) { toast('当前环境不支持安装通信'); return; }
+        $('btnStartInstall').disabled = true;
+        send(buildInstallMessage(false));
+    }
+
+    function resetProgress() {
+        $('progressTitle').textContent = state.updateMode ? '正在更新' : '正在安装';
+        $('progressBar').style.width = '0%';
+        $('percentText').textContent = '0%';
+        $('stageText').textContent = state.updateMode ? '准备更新...' : '准备安装...';
+        $('terminal').innerHTML = '';
+        $('errorBox').classList.remove('show');
+        if (state.updateMode) {
+            $('progressDesc').textContent = '正在覆盖更新程序文件并保留现有数据与配置，请稍候。';
+        } else {
+            $('progressDesc').textContent = state.isWeb
+                ? '正在释放网页应用文件并创建快捷方式，请稍候。'
+                : '正在释放程序文件并初始化系统，请稍候，此过程可能需要几十秒。';
+        }
+        $('stepHint').textContent = '步骤 1 / 3';
+    }
+
+    function appendLog(text, cls) {
+        var term = $('terminal');
+        var line = document.createElement('div');
+        line.className = 'line' + (cls ? ' ' + cls : '');
+        line.textContent = text;
+        term.appendChild(line);
+        term.scrollTop = term.scrollHeight;
+    }
+
+    function showError(msg) {
+        state.installing = false;
+        $('errorTitle').textContent = state.updateMode ? '更新失败' : '安装失败';
+        $('errorMessage').textContent = msg || (state.updateMode ? '更新过程中发生错误' : '安装过程中发生错误');
+        $('errorBox').classList.add('show');
+        $('progressDesc').textContent = state.updateMode
+            ? '更新未完成，请根据提示处理后重试。'
+            : '安装未完成，请根据提示修改后重试。';
+        var btn = $('btnStartInstall');
+        if (btn) { btn.disabled = false; }
+    }
+
+    $('btnBackFromError').onclick = function () {
+        state.installing = false;
+        if (state.updateMode) {
+            showUpdatePanel();
+        } else {
+            goStep(2);
+        }
+    };
+
+    function applyWebMode() {
+        if (state.isWeb) { return; }
+        state.isWeb = true;
+        document.body.classList.add('web-mode');
+        var foot = document.querySelector('.sidebar-foot');
+        if (foot) { foot.innerHTML = '安装过程将引导您完成目录选择与管理账号设置，<br>网页应用无需配置数据库与缓存。'; }
+        var nav2 = $('stepNav2');
+        if (nav2) {
+            nav2.querySelector('.step-name').textContent = '管理员账号';
+            nav2.querySelector('.step-desc').textContent = '用于安装后自动登录';
+        }
+        var nav3 = $('stepNav3');
+        if (nav3) {
+            nav3.querySelector('.step-name').textContent = '安装部署';
+            nav3.querySelector('.step-desc').textContent = '释放网页应用文件';
+        }
+        var nav4 = $('stepNav4');
+        if (nav4) {
+            nav4.querySelector('.step-name').textContent = '安装完成';
+            nav4.querySelector('.step-desc').textContent = '立即运行并自动登录网页';
+        }
+        var head = document.querySelector('#panel1 .panel-head p');
+        if (head) { head.textContent = '请选择网页应用的安装目录，并在下一步填写管理员账号密码用于安装后自动登录。'; }
+        var heroTitle = document.querySelector('#panel1 .welcome-hero h3');
+        if (heroTitle) { heroTitle.textContent = '网页应用桌面版'; }
+        var heroText = document.querySelector('#panel1 .welcome-hero p');
+        if (heroText) { heroText.innerHTML = '安装完成后可在系统托盘中常驻运行，并通过内置浏览器直接打开目标网页并按管理员账号自动登录。'; }
+        // 第二步仅保留管理员账号密码，隐藏数据库 / 缓存等不需要的数据配置
+        if ($('cardDb')) { $('cardDb').classList.add('is-hidden'); }
+        if ($('cardRedis')) { $('cardRedis').classList.add('is-hidden'); }
+        if ($('siteInfoRow')) { $('siteInfoRow').classList.add('is-hidden'); }
+        if ($('siteCardTitle')) { $('siteCardTitle').innerHTML = '<span class="dot"></span>管理员账号'; }
+        var p2Title = document.querySelector('#panel2 .panel-head h1');
+        if (p2Title) { p2Title.textContent = '管理员账号'; }
+        var p2Text = document.querySelector('#panel2 .panel-head p');
+        if (p2Text) { p2Text.textContent = '填写管理员账号与密码，安装完成后桌面端将使用该账号自动登录并打开网页。'; }
+        var runText = document.querySelector('.run-option .t');
+        if (runText) { runText.textContent = '立即运行并自动登录网页'; }
+        var doneText = document.querySelector('#panel4 .done-head p');
+        if (doneText) { doneText.textContent = '网页应用已安装成功，已写入自动登录账号，您可以立即运行并打开网页。'; }
+        var sumUrlLabel = $('sumUrlLabel');
+        if (sumUrlLabel) { sumUrlLabel.textContent = '网页地址'; }
+        renderActions();
+    }
+
+    function finishInstall() {
+        var run = $('runNow').checked ? '1' : '0';
+        send('finish\n' + run + '\n' + clean(state.installDir));
+    }
+
+    function onNativeEvent(evt) {
+        if (!evt || typeof evt !== 'object') { return; }
+        switch (evt.event) {
+            case 'init':
+                state.initMeta = evt.meta || {};
+                state.autoUpdate = !!evt.autoUpdate;
+                if (state.initMeta.mode === 'web') { applyWebMode(); }
+                if (evt.dir) {
+                    $('installDir').value = normalizeBaseDir(evt.dir);
+                    state.installDir = normalizeBaseDir(evt.dir);
+                }
+                if (evt.meta && evt.meta.name) {
+                    $('brandTitle').textContent = evt.meta.name;
+                    $('heroName').textContent = evt.meta.name;
+                    document.title = evt.meta.name + ' 安装程序';
+                }
+                if (evt.meta && evt.meta.version) {
+                    $('brandVersion').textContent = '版本 ' + evt.meta.version;
+                }
+                setIcon(evt.icon);
+                if (evt.installed) {
+                    applyUpdateMode(evt);
+                } else {
+                    goStep(1);
+                }
+                break;
+            case 'picked_dir':
+                if (!evt.canceled && evt.path) {
+                    $('installDir').value = finalInstallDir(evt.path);
+                    $('err1').classList.remove('show');
+                }
+                break;
+            case 'need_confirm':
+                $('confirmDir').textContent = evt.dir || state.installDir;
+                $('confirmMask').classList.add('show');
+                var btn = $('btnStartInstall');
+                if (btn) { btn.disabled = false; }
+                var btnFirst = $('btnNext1');
+                if (btnFirst) { btnFirst.disabled = false; }
+                break;
+            case 'started':
+                state.installing = true;
+                resetProgress();
+                goStep(3);
+                $('progressBar').style.width = '3%';
+                $('percentText').textContent = '3%';
+                break;
+            case 'log':
+                appendLog(evt.text || '', '');
+                if (typeof evt.percent === 'number') {
+                    var pct = Math.max(0, Math.min(100, evt.percent));
+                    $('progressBar').style.width = pct + '%';
+                    $('percentText').textContent = pct + '%';
+                    if (state.updateMode) {
+                        if (pct < 55) { $('stepHint').textContent = '步骤 1 / 3'; $('stageText').textContent = '正在更新程序文件'; }
+                        else if (pct < 96) { $('stepHint').textContent = '步骤 2 / 3'; $('stageText').textContent = '正在写入版本与配置信息'; }
+                        else { $('stepHint').textContent = '步骤 3 / 3'; $('stageText').textContent = '更新完成'; }
+                    } else if (state.isWeb) {
+                        if (pct < 65) { $('stepHint').textContent = '步骤 1 / 3'; $('stageText').textContent = '正在释放网页应用文件'; }
+                        else if (pct < 96) { $('stepHint').textContent = '步骤 2 / 3'; $('stageText').textContent = '正在创建快捷方式并写入自动登录'; }
+                        else { $('stepHint').textContent = '步骤 3 / 3'; $('stageText').textContent = '安装完成'; }
+                    } else if (pct < 60) { $('stepHint').textContent = '步骤 1 / 3'; $('stageText').textContent = '正在释放程序文件'; }
+                    else if (pct < 96) { $('stepHint').textContent = '步骤 2 / 3'; $('stageText').textContent = '正在执行系统安装'; }
+                    else { $('stepHint').textContent = '步骤 3 / 3'; $('stageText').textContent = '安装完成'; }
+                }
+                break;
+            case 'error':
+                if (state.updateMode && state.step === 0) {
+                    toast(evt.message || '更新失败');
+                    var updateBtn = $('btnStartUpdate');
+                    if (updateBtn) { updateBtn.disabled = false; }
+                    return;
+                }
+                appendLog(evt.message || '安装失败', 'err');
+                showError(evt.message || '安装失败');
+                break;
+            case 'done':
+                state.installing = false;
+                state.lastResult = evt;
+                $('progressBar').style.width = '100%';
+                $('percentText').textContent = '100%';
+                if (state.updateMode) {
+                    appendLog('更新完成', 'ok');
+                    $('doneTitle').textContent = '更新完成';
+                    $('doneDesc').textContent = '已成功将程序更新至版本 ' + ((state.initMeta && state.initMeta.version) || '') + '，现有数据与配置已保留。';
+                    $('sumUrlLabel').textContent = '新版本';
+                    $('sumAdminUrl').textContent = (state.initMeta && state.initMeta.version) || '-';
+                    $('sumUserLabel').textContent = '已安装版本';
+                    $('sumUser').textContent = state.installedVersion || '-';
+                    $('sumPassLabel').textContent = '更新状态';
+                    $('sumPass').textContent = '已覆盖更新';
+                    $('sumDir').textContent = evt.dir || state.installedDir;
+                    goStep(4);
+                    if (state.autoUpdate) {
+                        state.autoUpdate = false;
+                        setTimeout(function () {
+                            send('finish\n1\n' + clean(state.installedDir || state.installDir));
+                        }, 1200);
+                    }
+                    break;
+                }
+                appendLog('安装完成', 'ok');
+                if (state.isWeb) {
+                    $('sumAdminUrl').textContent = (state.initMeta && state.initMeta.url) ? state.initMeta.url : '-';
+                    $('sumUser').textContent = clean($('adminUser').value).trim();
+                    $('sumPass').textContent = clean($('adminPass').value);
+                } else {
+                    var port = evt.port || 0;
+                    var adminPath = evt.adminUrl || '/backend/';
+                    if (adminPath.charAt(0) !== '/') { adminPath = '/' + adminPath; }
+                    if (adminPath.charAt(adminPath.length - 1) !== '/') { adminPath = adminPath + '/'; }
+                    $('sumAdminUrl').textContent = port ? ('http://127.0.0.1:' + port + adminPath) : adminPath;
+                    $('sumUser').textContent = clean($('adminUser').value).trim();
+                    $('sumPass').textContent = clean($('adminPass').value);
+                }
+                $('sumDir').textContent = evt.dir || state.installDir;
+                goStep(4);
+                break;
+        }
+    }
+
+    $('confirmCancel').onclick = function () {
+        $('confirmMask').classList.remove('show');
+    };
+    $('confirmOk').onclick = function () {
+        $('confirmMask').classList.remove('show');
+        send(buildInstallMessage(true));
+    };
+    $('btnBrowse').onclick = function () { send('browse'); };
+    $('installDir').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { nextFromStep1(); }
+    });
+
+    if (bridge) {
+        bridge.addEventListener('message', function (e) { onNativeEvent(e.data); });
+        bridge.postMessage('ready');
+    } else {
+        $('err1').textContent = '未检测到桌面运行环境，请通过安装程序打开本页面。';
+        $('err1').classList.add('show');
+    }
+    renderActions();
+})();
+</script>
+<script>
+(function () {
+    // 管理员密码查看开关（眼睛图标切换明文 / 密文）
+    var btn = document.getElementById('adminPassEye');
+    var input = document.getElementById('adminPass');
+    if (!btn || !input) { return; }
+    var EYE_OPEN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    var EYE_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.2A11 11 0 0 1 12 5c6.4 0 10 7 10 7a18.6 18.6 0 0 1-3.1 4.1"/><path d="M6.8 6.9C3.9 8.7 2 12 2 12s3.6 7 10 7c1.5 0 2.8-.4 4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+    function render(show) {
+        input.type = show ? 'text' : 'password';
+        btn.innerHTML = show ? EYE_OFF : EYE_OPEN;
+        btn.classList.toggle('showing', show);
+        btn.title = show ? '隐藏密码' : '显示密码';
+        btn.setAttribute('aria-label', btn.title);
+        btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+    }
+    render(false);
+    btn.addEventListener('click', function () { render(input.type === 'password'); });
+})();
+</script>
+</body>
+</html>

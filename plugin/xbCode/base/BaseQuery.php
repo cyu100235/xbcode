@@ -1,7 +1,6 @@
 <?php
 namespace plugin\xbCode\base;
 
-use Exception;
 use think\db\Query;
 use think\Paginator;
 
@@ -16,7 +15,7 @@ class BaseQuery extends Query
      * 重写分页方法
      * @param int|array $listRows
      * @param int|bool $simple
-     * @return \think\Paginator
+     * @return Paginator
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */

@@ -31,16 +31,21 @@ trait ActionButtonColumn
      * @param string $label
      * @param string $url
      * @param callable|array $option
-     * @return TableColumn|DialogAction
+     * @return DialogAction
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    public function addColumnDialog(string $name, string $label, string $url, callable|array $option = [])
+    public function addColumnDialog(string $name, string $label, string $url, callable|array $option = []): DialogAction
     {
         // 弹窗内容为远程 Schema，需携带 _act 参数以返回渲染器 Schema 而非列表数据
         $url = $this->getRightActionAPI($url, 'get', ['_act' => 'ajax']);
-        /** @var TableColumn|DialogAction */
+        /** @var DialogAction $component */
         $component = $this->useCustomColumn(DialogAction::class, $name, $label, $option);
+        // 无弹窗接口权限时隐藏该列
+        if (!$this->hasApiPermission($url)) {
+            $component->hidden(true);
+            return $component;
+        }
         $component->vAlign('middle');
         $component->level('link');
         $component->actionType('dialog');
@@ -75,6 +80,11 @@ trait ActionButtonColumn
         $component->level('link');
         /** @var TableColumn|DownloadAction */
         $component = $this->useCustomColumn($component, $name, $title, $option);
+        // 无下载接口权限时隐藏该列
+        if (!$this->hasApiPermission($url)) {
+            $component->hidden(true);
+            return $component;
+        }
         $component->align('center');
         $component->vAlign('middle');
         $component->level('link');
@@ -98,6 +108,11 @@ trait ActionButtonColumn
         $component->level('link');
         /** @var TableColumn|DrawerAction */
         $component = $this->useCustomColumn($component, $name, $title, $option);
+        // 无抽屉接口权限时隐藏该列
+        if (!$this->hasApiPermission($url)) {
+            $component->hidden(true);
+            return $component;
+        }
         $component->align('center');
         $component->vAlign('middle');
         $component->level('link');
@@ -122,6 +137,11 @@ trait ActionButtonColumn
         $url = $this->getRightActionAPI($url, 'get');
         /** @var TableColumn|AjaxAction */
         $component = $this->useCustomColumn(AjaxAction::class, $name, $title, $option);
+        // 无接口权限时隐藏该列
+        if (!$this->hasApiPermission($url)) {
+            $component->hidden(true);
+            return $component;
+        }
         $component->align('center');
         $component->vAlign('middle');
         $component->level('link');
@@ -148,13 +168,13 @@ trait ActionButtonColumn
      * @param string $title
      * @param string $url
      * @param callable|array $option
-     * @return LinkAction|TableColumn
+     * @return LinkAction
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    public function addColumnLink(string $name, string $title, string $url = '', callable|array $option = [])
+    public function addColumnLink(string $name, string $title, string $url = '', callable|array $option = []): LinkAction
     {
-        /** @var TableColumn|LinkAction */
+        /** @var LinkAction $component */
         $component = $this->useCustomColumn(new LinkAction($this->url), $name, $title, $option);
         $component->vAlign('middle');
         $component->level('link');
@@ -223,6 +243,11 @@ trait ActionButtonColumn
         $url = $this->getRightActionAPI($url, 'get');
         /** @var TableColumn|AjaxAction */
         $component = $this->useCustomColumn(AjaxAction::class, $name, $label, $option);
+        // 无接口权限时隐藏该列
+        if (!$this->hasApiPermission($url)) {
+            $component->hidden(true);
+            return $component;
+        }
         $component->align('center');
         $component->vAlign('middle');
         $component->level('link');

@@ -893,4 +893,12 @@ return [
     '打开方式' => 'Openmodus',
     '当前页面' => 'Huidige pagina',
     '新窗口' => 'Nieuw venster',
+    '自定义' => 'Aangepast',
+    '卡片背景图' => 'Kaartachtergrondafbeelding',
+    '可选，作为卡片整体背景铺满展示，建议尺寸：520*400 像素，支持jpg、jpeg、png格式' => 'Optioneel, wordt als volledige kaartachtergrond weergegeven; aanbevolen formaat: 520*400 pixels; ondersteunt jpg, jpeg, png',
+    '跳转地址仅支持站内路径或 http(s) 链接' => 'Link-URL ondersteunt alleen interne paden of http(s)-links',
+    '弹窗打开' => 'Openen in pop-up',
+    '弹窗组件接口' => 'Pop-upcomponent-API',
+    '打开方式为「弹窗打开」时生效，填写后端返回 Vue 组件的接口地址' => 'Geldt bij "Openen in pop-up"; voer de backend-API-URL in die het Vue-component retourneert',
+    '弹窗接口仅支持站内路径或 http(s) 链接' => 'Pop-up-API ondersteunt alleen interne paden of http(s)-links',
 ];

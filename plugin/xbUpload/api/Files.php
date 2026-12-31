@@ -11,6 +11,7 @@ namespace plugin\xbUpload\api;
 
 use Exception;
 use plugin\xbUpload\service\Driver;
+use plugin\xbUpload\event\UploadEvent;
 use plugin\xbUpload\app\model\Upload;
 
 /**
@@ -182,8 +183,24 @@ class Files
             ];
             $model = Upload::where($where)->find();
             if ($model) {
+                $adminId = (int) (request()?->uid ?? 0);
+                $before = $model->toArray();
+                // 删除前事件
+                UploadEvent::dispatch(UploadEvent::BEFORE_DEL, [
+                    'admin_id' => $adminId,
+                    'user_id' => (int) ($before['uid'] ?? 0),
+                    'id' => (int) $before['id'],
+                    'before' => $before,
+                ]);
                 // 删除附件记录
                 $model->delete();
+                // 删除后事件
+                UploadEvent::dispatch(UploadEvent::AFTER_DEL, [
+                    'admin_id' => $adminId,
+                    'user_id' => (int) ($before['uid'] ?? 0),
+                    'id' => (int) $before['id'],
+                    'before' => $before,
+                ]);
             }
             // 执行删除操作
             $config = EngineApi::make()->getConfig($adapter);

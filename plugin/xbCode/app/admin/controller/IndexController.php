@@ -39,6 +39,7 @@ class IndexController extends BaseController
         'toolbar',
         'workbench',
         'todo',
+        'sidebarAdDialog',
     ];
 
     /**
@@ -111,6 +112,18 @@ class IndexController extends BaseController
     public function todo()
     {
         return $this->successRes(TodoApi::summary((int) (request()->uid ?? 0)));
+    }
+
+    /**
+     * 侧边栏广告弹窗组件页面
+     * 返回 Vue 组件页面，弹窗遮罩、边框、内容与关闭交互均由组件自定义实现
+     * @return \support\Response
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public function sidebarAdDialog()
+    {
+        return $this->display([], 'app/admin/view/index/sidebar_ad_dialog');
     }
 
     /**

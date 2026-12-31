@@ -12,6 +12,7 @@ namespace plugin\xbCode\api;
 use Exception;
 use support\think\Cache;
 use plugin\xbCode\app\model\Admin;
+use plugin\xbCode\event\AdminEvent;
 use plugin\xbCode\utils\TokenUtil;
 use plugin\xbCode\utils\IpUtil;
 use plugin\xbCode\utils\PasswdUtil;
@@ -93,8 +94,21 @@ class AdminApi
         // 更新登录信息
         // 取客户端真实IP：getLocalIp 返回的是本机监听地址，nginx 反代后固定为 127.0.0.1
         $ip = request()->getRealIp();
+        $loginTime = date('Y-m-d H:i:s');
+        $before = $model->toArray();
+        $loginData = [
+            'login_ip' => $ip,
+            'login_time' => $loginTime,
+        ];
+        // 登录前事件
+        AdminEvent::dispatch(AdminEvent::BEFORE_LOGIN, [
+            'admin_id' => (int) $model['id'],
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'data' => $loginData,
+        ]);
         $model->login_ip = $ip;
-        $model->login_time = date('Y-m-d H:i:s');
+        $model->login_time = $loginTime;
         $model->save();
         // 处理用户信息
         $user = $model->toArray();
@@ -127,6 +141,13 @@ class AdminApi
             'login_time' => time(),
             'last_time' => time(),
             'expire_time' => time() + AdminSession::ttl(),
+        ]);
+        // 登录后事件（登录信息更新、会话登记完成之后）
+        AdminEvent::dispatch(AdminEvent::AFTER_LOGIN, [
+            'admin_id' => (int) $model['id'],
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'after' => $model->toArray(),
         ]);
         // 生成令牌（有效期按后台「登录令牌有效期」配置签发）
         $data = TokenUtil::create($tokenUser, AdminSession::tokenTtl());

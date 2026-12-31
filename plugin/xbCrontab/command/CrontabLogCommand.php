@@ -2,6 +2,7 @@
 namespace plugin\xbCrontab\command;
 
 use plugin\xbCrontab\app\model\CrontabLog;
+use plugin\xbCrontab\event\CrontabLogEvent;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -95,10 +96,25 @@ class CrontabLogCommand extends Command
             if (!$model) {
                 continue;
             }
+            // 删除前事件
+            $before = $model->toArray();
+            CrontabLogEvent::dispatch(CrontabLogEvent::BEFORE_DEL, [
+                'admin_id' => 0,
+                'id' => (int) $model['id'],
+                'crontab_id' => (int) $model['crontab_id'],
+                'before' => $before,
+            ]);
             if (!$model->delete()) {
                 $this->output->writeln("<fg=red>清理定时任务日志失败：{$item['id']}...</fg=red>");
                 continue;
             }
+            // 删除后事件
+            CrontabLogEvent::dispatch(CrontabLogEvent::AFTER_DEL, [
+                'admin_id' => 0,
+                'id' => (int) $before['id'],
+                'crontab_id' => (int) $before['crontab_id'],
+                'before' => $before,
+            ]);
             $this->output->writeln("<fg=green>成功清理定时任务日志：{$item['id']}...</fg=green>");
         }
     }

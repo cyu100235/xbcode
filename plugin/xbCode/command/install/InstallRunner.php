@@ -13,6 +13,7 @@ use Exception;
 use think\facade\Db;
 use plugin\xbCode\api\Mysql;
 use plugin\xbCode\api\Packages;
+use plugin\xbCode\api\Composer;
 use plugin\xbCode\api\ConfigApi;
 use plugin\xbCode\api\PluginsApi;
 use plugin\xbCrontab\api\CrontabApi;
@@ -94,6 +95,70 @@ class InstallRunner
     }
 
     /**
+     * 获取数据库类型（mysql / sqlite）
+     * @param array $database 数据库配置
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function databaseType(array $database): string
+    {
+        $type = strtolower(trim((string) ($database['type'] ?? 'mysql')));
+        return $type !== '' ? $type : 'mysql';
+    }
+
+    /**
+     * 规范化 SQLite 数据库文件路径（相对路径按项目根目录解析，统一使用 / 分隔）
+     * @param string $path 数据库文件路径
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function normalizeSqlitePath(string $path): string
+    {
+        $path = trim($path);
+        if ($path === '') {
+            return '';
+        }
+        $path = str_replace('\\', '/', $path);
+        // 绝对路径：Windows 盘符路径或 Unix 根路径
+        if (!preg_match('/^(?:[a-zA-Z]:\/|\/)/', $path)) {
+            // base_path(false)：源码部署为项目根目录，单文件（phar / staticphp）部署为可执行文件所在目录
+            $base = base_path(false);
+            $resolved = realpath($base);
+            if ($resolved !== false) {
+                $base = $resolved;
+            }
+            $path = rtrim(str_replace('\\', '/', $base), '/') . '/' . ltrim($path, '/');
+        }
+        return $path;
+    }
+
+    /**
+     * 解析 SQLite 数据库文件路径：目录形式自动追加默认文件名 xbcode.sqlite，再规范化为绝对路径
+     * @param string $path 数据库文件或目录路径
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function resolveSqlitePath(string $path): string
+    {
+        $path = trim($path);
+        if ($path === '') {
+            return '';
+        }
+        $path = str_replace('\\', '/', $path);
+        // 目录形式（以 / 结尾、已存在目录或无扩展名的路径）统一落为 xbcode.sqlite 文件
+        $isDirLike = str_ends_with($path, '/')
+            || is_dir($path)
+            || pathinfo($path, PATHINFO_EXTENSION) === '';
+        if ($isDirLike) {
+            $path = rtrim($path, '/') . '/xbcode.sqlite';
+        }
+        return static::normalizeSqlitePath($path);
+    }
+
+    /**
      * 数据库配置校验（对应安装控制器 checked 的数据库部分）
      * @param array $database
      * @throws Exception
@@ -103,6 +168,10 @@ class InstallRunner
      */
     public static function verifyDatabase(array $database): void
     {
+        if (static::databaseType($database) === 'sqlite') {
+            static::verifySqliteDatabase($database);
+            return;
+        }
         if (empty($database['host'])) {
             throw new Exception('请输入主机地址');
         }
@@ -134,6 +203,57 @@ class InstallRunner
                 throw new Exception('数据库连接失败，请检查数据库配置');
             }
             throw new Exception($e->getMessage());
+        }
+    }
+
+    /**
+     * SQLite 数据库配置校验
+     * @param array $database
+     * @throws Exception
+     * @return void
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected static function verifySqliteDatabase(array $database): void
+    {
+        if (empty($database['database'])) {
+            throw new Exception('请输入 SQLite 数据库文件路径');
+        }
+        if (!extension_loaded('pdo_sqlite')) {
+            throw new Exception('PDO SQLite 扩展未安装');
+        }
+        if (trim((string) $database['database']) === ':memory:') {
+            throw new Exception('SQLite 不支持使用 :memory: 内存库安装，请指定数据库文件路径');
+        }
+        $path = static::resolveSqlitePath((string) $database['database']);
+        // ThinkORM 4.0 的 SQLite 连接使用 sqlite:/绝对路径 形式 dsn，路径需使用正斜杠
+        if (str_contains($path, '\\')) {
+            throw new Exception('SQLite 数据库文件路径需使用正斜杠 / 分隔');
+        }
+        if (preg_match('/\s/', $path)) {
+            throw new Exception('SQLite 数据库文件路径不能包含空格');
+        }
+        if (preg_match('/[^\x20-\x7E]/', $path)) {
+            throw new Exception('SQLite 数据库文件路径不能包含中文或非 ASCII 字符');
+        }
+        $dir = dirname($path);
+        // 目录不存在时自动创建（默认 data/db 等安装场景无需手动建目录）
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+            throw new Exception("SQLite 数据库目录创建失败：{$dir}");
+        }
+        if (!is_writable($dir)) {
+            throw new Exception("SQLite 数据库目录不可写：{$dir}");
+        }
+        if (is_file($path) && !is_writable($path)) {
+            throw new Exception("SQLite 数据库文件不可写：{$path}");
+        }
+        try {
+            new \PDO('sqlite:' . $path, null, null, [
+                \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+                \PDO::ATTR_TIMEOUT => 5,
+            ]);
+        } catch (\Throwable $e) {
+            throw new Exception('SQLite 数据库连接失败：' . $e->getMessage());
         }
     }
 
@@ -225,13 +345,104 @@ class InstallRunner
     }
 
     /**
+     * 同步系统插件的 Composer 依赖
+     * 依赖声明与已安装状态未发生变化时直接复用上次检查结果，避免重复执行耗时检查
+     * @param callable|null $tick 等待过程中的刷新回调
+     * @return bool 是否有依赖被实际安装或更新
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    public static function syncComposer(?callable $tick = null): bool
+    {
+        $stateFile = runtime_path('temp') . '/composer-sync-state.json';
+        $fingerprint = static::composerFingerprint();
+        if ($fingerprint !== '' && static::readComposerFingerprint($stateFile) === $fingerprint) {
+            if ($tick) {
+                $tick();
+            }
+            return false;
+        }
+        $changed = false;
+        foreach (PluginsApi::SYSTEM_PLUGINS as $name => $title) {
+            if ($tick) {
+                $tick();
+            }
+            if (Composer::install($name, $tick)) {
+                $changed = true;
+            }
+        }
+        static::writeComposerFingerprint($stateFile, static::composerFingerprint());
+        return $changed;
+    }
+
+    /**
+     * 计算 Composer 依赖检查指纹
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected static function composerFingerprint(): string
+    {
+        $files = [];
+        foreach (array_keys(PluginsApi::SYSTEM_PLUGINS) as $name) {
+            $files[] = base_path() . "/plugin/{$name}/plugins.json";
+        }
+        $root = base_path(false);
+        $files[] = "{$root}/composer.json";
+        $files[] = "{$root}/composer.lock";
+        $files[] = "{$root}/vendor/composer/installed.json";
+        $parts = [];
+        foreach ($files as $file) {
+            $parts[$file] = is_file($file) ? md5_file($file) : '';
+        }
+        return md5((string) json_encode($parts));
+    }
+
+    /**
+     * 读取依赖检查指纹
+     * @param string $stateFile 状态文件路径
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected static function readComposerFingerprint(string $stateFile): string
+    {
+        if (!is_file($stateFile)) {
+            return '';
+        }
+        $data = json_decode((string) @file_get_contents($stateFile), true);
+        return is_array($data) ? (string) ($data['fingerprint'] ?? '') : '';
+    }
+
+    /**
+     * 写入依赖检查指纹
+     * @param string $stateFile 状态文件路径
+     * @param string $fingerprint 指纹
+     * @return void
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected static function writeComposerFingerprint(string $stateFile, string $fingerprint): void
+    {
+        $dir = dirname($stateFile);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        @file_put_contents($stateFile, json_encode([
+            'fingerprint' => $fingerprint,
+            'time' => time(),
+        ]));
+    }
+
+    /**
      * 安装前预检（对应安装控制器 checked 的插件安装前置检测）
+     * @param bool $composerSynced 是否已完成 Composer 依赖同步
      * @throws Exception
      * @return void
      * @copyright 贵州积木云网络科技有限公司
      * @author 楚羽幽 958416459@qq.com
      */
-    public function precheck(): void
+    public function precheck(bool $composerSynced = false): void
     {
         foreach (PluginsApi::SYSTEM_PLUGINS as $name => $title) {
             $class = "\\plugin\\{$name}\\api\\Install";
@@ -246,7 +457,7 @@ class InstallRunner
             }
             // 检测安装前依赖（composer 依赖、插件依赖）
             $install = new $class;
-            $install->installBefore('');
+            $install->installBefore('', !$composerSynced);
         }
     }
 
@@ -361,8 +572,15 @@ class InstallRunner
         // 缓存配置
         $cacheType = $redis['enabled'] ?? '10';
         $cacheType = $cacheType == '20' ? 'redis' : 'file';
+        // 数据库类型（mysql / sqlite）
+        $dbType = static::databaseType($database);
+        $isSqlite = $dbType === 'sqlite';
+        if ($isSqlite) {
+            $database['database'] = static::resolveSqlitePath((string) $database['database']);
+        }
         // 替换配置文件参数
         $str1 = [
+            '{DB_TYPE}',
             '{HOSTNAME}',
             '{DATABASE}',
             '{USERNAME}',
@@ -376,11 +594,12 @@ class InstallRunner
             '{REDIS_PREFIX}',
         ];
         $str2 = [
-            $database['host'],
+            $dbType,
+            $isSqlite ? '' : ($database['host'] ?? ''),
             $database['database'],
-            $database['username'],
-            $database['password'],
-            $database['port'],
+            $isSqlite ? '' : ($database['username'] ?? ''),
+            $isSqlite ? '' : ($database['password'] ?? ''),
+            $isSqlite ? '' : ($database['port'] ?? ''),
             $database['prefix'],
             $cacheType,
             $redis['host'] ?? '127.0.0.1',
@@ -392,6 +611,8 @@ class InstallRunner
         // 写入配置文件
         file_put_contents($envPath, $envConfig);
         $this->output->writeln('写入 .env 配置文件完成...');
+        // 重写项目根 composer.json 应用信息
+        $this->writeComposerMeta();
         // 分配服务端口：以插件模板伪静态文件的端口为基准累加100
         $templateNginx = base_path('/plugin/xbCode/nginx.conf');
         $port = (int) (FrameUtil::xbGetNginxConf($templateNginx) ?: 39000) + 100;
@@ -432,6 +653,59 @@ class InstallRunner
         ConfigApi::make('')->getCache(true);
         // 重新平滑启动框架
         FrameUtil::delayReload(2);
+    }
+
+    /**
+     * 写入项目根 composer.json 应用信息
+     *
+     * 以安装模板 composer.tpl 为数据源，仅更新根 composer.json 中
+     * name/version/type/keywords/homepage/license/description/authors/support
+     * 这些应用信息字段，其余 require/autoload 等配置保持原样；
+     * 单文件（phar）部署时根目录只读，无需写入文件。
+     * @throws Exception
+     * @return void
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected function writeComposerMeta(): void
+    {
+        // 单文件部署不写入文件
+        if (is_phar()) {
+            $this->output->writeln('单文件部署模式，跳过写入 composer.json 应用信息');
+            return;
+        }
+        $tplPath = base_path('/plugin/xbCode/command/install/data/composer.tpl');
+        if (!is_file($tplPath)) {
+            throw new Exception('安装配置模板 composer.tpl 不存在');
+        }
+        $tpl = json_decode((string) file_get_contents($tplPath), true);
+        if (!is_array($tpl)) {
+            throw new Exception('安装配置模板 composer.tpl 解析失败');
+        }
+        $path = base_path(false) . '/composer.json';
+        if (!is_file($path)) {
+            throw new Exception('composer.json 文件不存在');
+        }
+        $data = json_decode((string) file_get_contents($path), true);
+        if (!is_array($data)) {
+            throw new Exception('composer.json 解析失败');
+        }
+        // 按约定顺序取模板中的应用信息字段，version 缺省为 1.0.0
+        $metaKeys = ['name', 'version', 'type', 'keywords', 'homepage', 'license', 'description', 'authors', 'support'];
+        $meta = [];
+        foreach ($metaKeys as $key) {
+            if ($key === 'version') {
+                $version = trim((string) ($tpl['version'] ?? ''));
+                $meta[$key] = $version !== '' ? $version : '1.0.0';
+            } elseif (array_key_exists($key, $tpl)) {
+                $meta[$key] = $tpl[$key];
+            }
+        }
+        // 应用信息块在前，其余配置按原顺序保留
+        $result = $meta + $data;
+        $json = json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+        file_put_contents($path, $json);
+        $this->output->writeln('写入 composer.json 应用信息完成...');
     }
 
     /**
@@ -478,6 +752,21 @@ class InstallRunner
      */
     protected function getDbConfig(): array
     {
+        if (static::databaseType($this->database) === 'sqlite') {
+            // 按 think\db\connector\Sqlite 驱动约定：type=sqlite + database 绝对路径，驱动自动拼出 sqlite:{database} DSN
+            $path = static::resolveSqlitePath((string) ($this->database['database'] ?? ''));
+            return [
+                'type' => 'sqlite',
+                'database' => $path,
+                'prefix' => ($this->database['prefix'] ?? '') ?: 'xb_',
+                'params' => [
+                    \PDO::ATTR_TIMEOUT => 5,
+                ],
+                'break_reconnect' => true,
+                'trigger_sql' => false,
+                'query' => \plugin\xbCode\base\BaseQuery::class,
+            ];
+        }
         return [
             'type' => $this->database['type'] ?? 'mysql',
             'hostname' => $this->database['host'],

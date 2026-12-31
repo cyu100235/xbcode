@@ -14,6 +14,7 @@ use support\Log;
 use Webman\Event\Event;
 use support\think\Cache;
 use plugin\xbCode\app\model\Plugins;
+use plugin\xbCode\event\PluginEvent;
 use plugin\xbCode\app\validate\PluginValidate;
 
 /**
@@ -102,14 +103,19 @@ class PluginsApi
     protected function getPlugins()
     {
         $data = $this->getLocalPlugins();
+        // 一次取出所有插件状态，避免逐插件查库；数据库尚未安装（未同步表结构）时按未安装处理，
+        // 保证 xb-install / xb-table:sync 等初始化命令在空库下也能正常加载路由与命令
+        try {
+            $states = Plugins::column('state', 'name');
+        } catch (\Throwable $th) {
+            Log::warning('读取插件状态失败，按未安装处理：' . $th->getMessage());
+            $states = [];
+        }
         foreach ($data as &$value) {
             // 初始排序
             $value['sort'] = 0;
             // 检测该插件是否已安装
-            $where = [
-                'name' => $value['name'],
-            ];
-            $state = Plugins::where($where)->value('state');
+            $state = $states[$value['name']] ?? null;
             // 是否已安装
             $value['install'] = $state ? '20' : '10';
             if ($value['install'] === '20') {
@@ -591,10 +597,26 @@ class PluginsApi
         if ($value === '10' && in_array($name, $this->getSystemPluginNames())) {
             throw new Exception("核心插件 {$name} 不允许禁用");
         }
+        $adminId = (int) (request()?->uid ?? 0);
+        $before = $model->toArray();
+        // 插件状态变更前事件
+        PluginEvent::dispatch(PluginEvent::BEFORE_STATE, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'data' => ['state' => $value],
+        ]);
         $model->state = $value;
         if (!$model->save()) {
             throw new Exception("插件 {$name} 状态设置失败");
         }
+        // 插件状态变更后事件
+        PluginEvent::dispatch(PluginEvent::AFTER_STATE, [
+            'admin_id' => $adminId,
+            'id' => (int) $model['id'],
+            'before' => $before,
+            'after' => $model->toArray(),
+        ]);
         // 刷新缓存
         $this->getCache(true);
         // 触发插件状态事件
@@ -621,14 +643,52 @@ class PluginsApi
         if (!in_array($state, ['10', '20'])) {
             throw new Exception("插件 {$name} 状态值错误");
         }
-        return $model->save([
+        $adminId = (int) (request()?->uid ?? 0);
+        $isNew = !$model->getKey();
+        $before = $isNew ? [] : $model->toArray();
+        $saveData = [
             'name' => $name,
             'title' => $data['title'] ?? '积木云插件',
             'version' => $data['version'] ?? '1.0.0',
             'author' => $data['author'] ?? '积木云',
             'desc' => $data['desc'] ?? '',
             'state' => $state,
-        ]);
+        ];
+        if ($isNew) {
+            // 新增前事件
+            PluginEvent::dispatch(PluginEvent::BEFORE_ADD, [
+                'admin_id' => $adminId,
+                'data' => $saveData,
+            ]);
+        } else {
+            // 修改前事件
+            PluginEvent::dispatch(PluginEvent::BEFORE_EDIT, [
+                'admin_id' => $adminId,
+                'id' => (int) $model['id'],
+                'before' => $before,
+                'data' => $saveData,
+            ]);
+        }
+        $result = $model->save($saveData);
+        if ($result) {
+            if ($isNew) {
+                // 新增后事件
+                PluginEvent::dispatch(PluginEvent::AFTER_ADD, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $model['id'],
+                    'data' => $model->toArray(),
+                ]);
+            } else {
+                // 修改后事件
+                PluginEvent::dispatch(PluginEvent::AFTER_EDIT, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $model['id'],
+                    'before' => $before,
+                    'after' => $model->toArray(),
+                ]);
+            }
+        }
+        return $result;
     }
 
     /**

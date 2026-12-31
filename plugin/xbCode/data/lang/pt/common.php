@@ -893,4 +893,12 @@ return [
     '打开方式' => 'Modo de abertura',
     '当前页面' => 'Página atual',
     '新窗口' => 'Nova janela',
+    '自定义' => 'Personalizado',
+    '卡片背景图' => 'Imagem de fundo do cartão',
+    '可选，作为卡片整体背景铺满展示，建议尺寸：520*400 像素，支持jpg、jpeg、png格式' => 'Opcional, exibido como fundo completo do cartão; tamanho recomendado: 520*400 pixels; suporta jpg, jpeg, png',
+    '跳转地址仅支持站内路径或 http(s) 链接' => 'A URL do link suporta apenas caminhos internos ou links http(s)',
+    '弹窗打开' => 'Abrir em janela pop-up',
+    '弹窗组件接口' => 'Interface do componente de janela pop-up',
+    '打开方式为「弹窗打开」时生效，填写后端返回 Vue 组件的接口地址' => 'Aplica-se ao selecionar "Abrir em janela pop-up"; informe a URL da API que retorna o componente Vue',
+    '弹窗接口仅支持站内路径或 http(s) 链接' => 'A API de janela pop-up suporta apenas caminhos internos ou links http(s)',
 ];

@@ -11,6 +11,7 @@ namespace plugin\xbCode\api;
 
 use support\think\Cache;
 use plugin\xbCode\app\model\AdminRole;
+use plugin\xbCode\event\AdminSessionEvent;
 
 /**
  * 后台登录会话
@@ -99,8 +100,19 @@ class AdminSession
         $idleTimeout = static::idleTimeout();
         $idleSeconds = $idleTimeout * 60;
         if ($idleSeconds > 0 && time() - (int) ($info['last_time'] ?? 0) >= $idleSeconds) {
+            $removed = [(string) $session => $info];
+            // 删除前事件
+            AdminSessionEvent::dispatch(AdminSessionEvent::BEFORE_DEL, [
+                'admin_id' => $uid,
+                'data' => $removed,
+            ]);
             unset($sessions[$session]);
             static::save($sessions);
+            // 删除后事件
+            AdminSessionEvent::dispatch(AdminSessionEvent::AFTER_DEL, [
+                'admin_id' => $uid,
+                'data' => $removed,
+            ]);
             return "长时间未操作（超过 {$idleTimeout} 分钟），请重新登录";
         }
         // 刷新最后活跃时间（按间隔节流，避免逐请求写缓存）
@@ -111,9 +123,28 @@ class AdminSession
             $touchInterval = min($touchInterval, max(1, intdiv($idleSeconds, 10)));
         }
         if ($now - (int) ($info['last_time'] ?? 0) >= $touchInterval) {
+            $before = $sessions[$session];
+            $data = [
+                'last_time' => $now,
+                'ip' => (string) ($info['ip'] ?? ''),
+            ];
+            // 修改前事件
+            AdminSessionEvent::dispatch(AdminSessionEvent::BEFORE_EDIT, [
+                'session' => $session,
+                'uid' => $uid,
+                'before' => $before,
+                'data' => $data,
+            ]);
             $sessions[$session]['last_time'] = $now;
             $sessions[$session]['ip'] = (string) ($info['ip'] ?? '');
             static::save($sessions);
+            // 修改后事件
+            AdminSessionEvent::dispatch(AdminSessionEvent::AFTER_EDIT, [
+                'session' => $session,
+                'uid' => $uid,
+                'before' => $before,
+                'after' => $sessions[$session],
+            ]);
         }
         return '';
     }
@@ -214,15 +245,25 @@ class AdminSession
         }
         $uid = (int) ($info['uid'] ?? 0);
         $sessions = static::all();
+        // 单点登录挤出的旧会话
+        $removed = [];
         if (!empty($info['single'])) {
             foreach ($sessions as $key => $item) {
                 if ((int) ($item['uid'] ?? 0) === $uid) {
+                    $removed[(string) $key] = $item;
                     unset($sessions[$key]);
                 }
             }
         }
+        if (!empty($removed)) {
+            // 删除前事件
+            AdminSessionEvent::dispatch(AdminSessionEvent::BEFORE_DEL, [
+                'admin_id' => $uid,
+                'data' => $removed,
+            ]);
+        }
         $now = time();
-        $sessions[$session] = [
+        $sessionData = [
             'uid' => $uid,
             'username' => (string) ($info['username'] ?? ''),
             'nickname' => (string) ($info['nickname'] ?? ''),
@@ -236,7 +277,27 @@ class AdminSession
             'last_time' => (int) ($info['last_time'] ?? $now),
             'expire_time' => (int) ($info['expire_time'] ?? $now + static::ttl()),
         ];
+        // 新增前事件
+        AdminSessionEvent::dispatch(AdminSessionEvent::BEFORE_ADD, [
+            'session' => $session,
+            'uid' => $uid,
+            'data' => $sessionData,
+        ]);
+        $sessions[$session] = $sessionData;
         static::save($sessions);
+        // 新增后事件
+        AdminSessionEvent::dispatch(AdminSessionEvent::AFTER_ADD, [
+            'session' => $session,
+            'uid' => $uid,
+            'data' => $sessions[$session],
+        ]);
+        if (!empty($removed)) {
+            // 删除后事件
+            AdminSessionEvent::dispatch(AdminSessionEvent::AFTER_DEL, [
+                'admin_id' => $uid,
+                'data' => $removed,
+            ]);
+        }
     }
 
     /**
@@ -255,14 +316,26 @@ class AdminSession
         $now = time();
         $sessions = static::all();
         $removed = 0;
+        $removedSessions = [];
         foreach ($sessions as $key => $item) {
             if ($now - (int) ($item['last_time'] ?? 0) >= $idleSeconds) {
+                $removedSessions[(string) $key] = $item;
                 unset($sessions[$key]);
                 $removed++;
             }
         }
         if ($removed > 0) {
+            // 删除前事件
+            AdminSessionEvent::dispatch(AdminSessionEvent::BEFORE_DEL, [
+                'admin_id' => 0,
+                'data' => $removedSessions,
+            ]);
             static::save($sessions);
+            // 删除后事件
+            AdminSessionEvent::dispatch(AdminSessionEvent::AFTER_DEL, [
+                'admin_id' => 0,
+                'data' => $removedSessions,
+            ]);
         }
         return $removed;
     }
@@ -283,8 +356,20 @@ class AdminSession
         if (!isset($sessions[$session])) {
             return false;
         }
+        $removed = [(string) $session => $sessions[$session]];
+        $adminId = (int) (request()?->uid ?? 0);
+        // 踢出登录前事件
+        AdminSessionEvent::dispatch(AdminSessionEvent::BEFORE_KICK, [
+            'admin_id' => $adminId,
+            'data' => $removed,
+        ]);
         unset($sessions[$session]);
         static::save($sessions);
+        // 踢出登录后事件
+        AdminSessionEvent::dispatch(AdminSessionEvent::AFTER_KICK, [
+            'admin_id' => $adminId,
+            'data' => $removed,
+        ]);
         return true;
     }
 
@@ -299,13 +384,28 @@ class AdminSession
     {
         $sessions = static::all();
         $count = 0;
+        $removed = [];
         foreach ($sessions as $key => $item) {
             if ((int) ($item['uid'] ?? 0) === $uid) {
+                $removed[(string) $key] = $item;
                 unset($sessions[$key]);
                 $count++;
             }
         }
-        static::save($sessions);
+        if (!empty($removed)) {
+            $adminId = (int) (request()?->uid ?? 0);
+            // 踢出登录前事件
+            AdminSessionEvent::dispatch(AdminSessionEvent::BEFORE_KICK, [
+                'admin_id' => $adminId,
+                'data' => $removed,
+            ]);
+            static::save($sessions);
+            // 踢出登录后事件
+            AdminSessionEvent::dispatch(AdminSessionEvent::AFTER_KICK, [
+                'admin_id' => $adminId,
+                'data' => $removed,
+            ]);
+        }
         return $count;
     }
 
@@ -317,8 +417,22 @@ class AdminSession
      */
     public static function kickAll(): int
     {
-        $count = count(static::all());
-        static::save([]);
+        $sessions = static::all();
+        $count = count($sessions);
+        if ($count > 0) {
+            $adminId = (int) (request()?->uid ?? 0);
+            // 踢出登录前事件
+            AdminSessionEvent::dispatch(AdminSessionEvent::BEFORE_KICK, [
+                'admin_id' => $adminId,
+                'data' => $sessions,
+            ]);
+            static::save([]);
+            // 踢出登录后事件
+            AdminSessionEvent::dispatch(AdminSessionEvent::AFTER_KICK, [
+                'admin_id' => $adminId,
+                'data' => $sessions,
+            ]);
+        }
         return $count;
     }
 

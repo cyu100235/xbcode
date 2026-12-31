@@ -23,9 +23,9 @@ return [
         'value'  => 'fail'
     ],
     [
-        'title'  => 'pdo_mysql',
-        'name'   => 'pdo_mysql',
-        'type'   => 'extra',
+        'title'  => 'pdo_mysql / pdo_sqlite',
+        'name'   => ['pdo_mysql', 'pdo_sqlite'],
+        'type'   => 'any',
         'status' => false,
         'value'  => 'fail'
     ],

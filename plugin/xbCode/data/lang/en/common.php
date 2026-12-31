@@ -893,4 +893,12 @@ return [
     '打开方式' => 'Open Mode',
     '当前页面' => 'Current Page',
     '新窗口' => 'New Window',
+    '自定义' => 'Custom',
+    '卡片背景图' => 'Card Background Image',
+    '可选，作为卡片整体背景铺满展示，建议尺寸：520*400 像素，支持jpg、jpeg、png格式' => 'Optional, displayed as the full card background; recommended size: 520*400 px; supports jpg, jpeg, png',
+    '跳转地址仅支持站内路径或 http(s) 链接' => 'Link URL supports only internal paths or http(s) links',
+    '弹窗打开' => 'Open in popup',
+    '弹窗组件接口' => 'Popup Component API',
+    '打开方式为「弹窗打开」时生效，填写后端返回 Vue 组件的接口地址' => 'Used when "Open in popup" is selected; enter the backend API URL that returns the Vue component',
+    '弹窗接口仅支持站内路径或 http(s) 链接' => 'Popup API supports only internal paths or http(s) links',
 ];

@@ -13,6 +13,7 @@ use Exception;
 use Webman\Http\UploadFile;
 use plugin\xbCode\api\ConfigApi;
 use plugin\xbUpload\service\Driver;
+use plugin\xbUpload\event\UploadEvent;
 use plugin\xbUpload\app\model\Upload;
 use plugin\xbUpload\enum\UploadExtEnum;
 
@@ -189,10 +190,32 @@ class UploadApi
         if ($model) {
             // 检测文件是否存在
             if ($this->driver->exist($model['uri'])) {
-                $model->update_at = date('Y-m-d H:i:s');
-                $model->value = Files::make()->url($model->uri);
+                $adminId = (int) (request()?->uid ?? 0);
+                $before = $model->toArray();
+                $data = [
+                    'update_at' => date('Y-m-d H:i:s'),
+                    'value' => Files::make()->url($model->uri),
+                ];
+                // 上传前事件（同一附件重复上传，更新附件记录）
+                UploadEvent::dispatch(UploadEvent::BEFORE_UPLOAD, [
+                    'admin_id' => $adminId,
+                    'user_id' => (int) $this->uid,
+                    'id' => (int) $model['id'],
+                    'before' => $before,
+                    'data' => $data,
+                ]);
+                $model->update_at = $data['update_at'];
+                $model->value = $data['value'];
                 $model->save();
                 $data = $model->toArray();
+                // 上传后事件
+                UploadEvent::dispatch(UploadEvent::AFTER_UPLOAD, [
+                    'admin_id' => $adminId,
+                    'user_id' => (int) $this->uid,
+                    'id' => (int) $model['id'],
+                    'before' => $before,
+                    'after' => $data,
+                ]);
                 return $this->getResult($data);
             }
         }
@@ -222,7 +245,22 @@ class UploadApi
         ];
         // 10.是否保存记录
         if ($this->saveRecord) {
-            Upload::create($data);
+            $adminId = (int) (request()?->uid ?? 0);
+            // 上传前事件
+            UploadEvent::dispatch(UploadEvent::BEFORE_UPLOAD, [
+                'admin_id' => $adminId,
+                'user_id' => (int) $this->uid,
+                'data' => $data,
+            ]);
+            $model = new Upload;
+            $model->save($data);
+            // 上传后事件
+            UploadEvent::dispatch(UploadEvent::AFTER_UPLOAD, [
+                'admin_id' => $adminId,
+                'user_id' => (int) $this->uid,
+                'id' => (int) $model['id'],
+                'after' => $model->toArray(),
+            ]);
         }
         return $this->getResult($data);
     }

@@ -893,4 +893,12 @@ return [
     '打开方式' => 'Sposób otwierania',
     '当前页面' => 'Bieżąca strona',
     '新窗口' => 'Nowe okno',
+    '自定义' => 'Niestandardowy',
+    '卡片背景图' => 'Obraz tła karty',
+    '可选，作为卡片整体背景铺满展示，建议尺寸：520*400 像素，支持jpg、jpeg、png格式' => 'Opcjonalne, wyświetlane jako pełne tło karty; zalecany rozmiar: 520*400 pikseli; obsługuje jpg, jpeg, png',
+    '跳转地址仅支持站内路径或 http(s) 链接' => 'Adres URL obsługuje tylko ścieżki wewnętrzne lub linki http(s)',
+    '弹窗打开' => 'Otwórz w oknie popup',
+    '弹窗组件接口' => 'Interfejs komponentu popup',
+    '打开方式为「弹窗打开」时生效，填写后端返回 Vue 组件的接口地址' => 'Działa po wybraniu „Otwórz w oknie popup”; wpisz adres API backendu zwracającego komponent Vue',
+    '弹窗接口仅支持站内路径或 http(s) 链接' => 'API popup obsługuje tylko ścieżki wewnętrzne lub linki http(s)',
 ];

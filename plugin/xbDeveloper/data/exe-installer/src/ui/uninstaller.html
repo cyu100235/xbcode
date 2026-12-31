@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>卸载 {{APP_NAME}}</title>
+<style>
+    :root {
+        --primary: #1268e8;
+        --primary-2: #2ea8ff;
+        --primary-dark: #0b50c4;
+        --ink: #0f2747;
+        --ink-2: #42597a;
+        --ink-3: #7d90aa;
+        --line: #e2eaf6;
+        --danger: #1268e8;
+        --danger-2: #0b50c4;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+        height: 100%;
+        overflow: hidden;
+        background: linear-gradient(160deg, #edf4ff 0%, #f7faff 55%, #e8f2ff 100%);
+        font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+    }
+    body::before, body::after {
+        content: "";
+        position: fixed;
+        border-radius: 50%;
+        pointer-events: none;
+    }
+    body::before {
+        width: 280px; height: 280px; left: -110px; top: -120px;
+        background: radial-gradient(circle at 35% 35%, rgba(56,168,255,.26), rgba(56,168,255,0) 70%);
+    }
+    body::after {
+        width: 340px; height: 340px; right: -140px; bottom: -160px;
+        background: radial-gradient(circle at 60% 60%, rgba(18,104,232,.20), rgba(18,104,232,0) 72%);
+    }
+    .shell {
+        position: relative;
+        height: 100%;
+        padding: 18px 30px 20px;
+        display: flex;
+        flex-direction: column;
+    }
+    .page {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        height: 100%;
+        animation: pageIn .28s ease both;
+    }
+    .page.active { display: flex; }
+    @keyframes pageIn {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: none; }
+    }
+
+    .hero {
+        position: relative;
+        width: 64px; height: 64px;
+        border-radius: 20px;
+        display: flex; align-items: center; justify-content: center;
+        background: linear-gradient(135deg, #eaf3ff, #dcebff);
+        border: 1px solid #cfe2ff;
+        box-shadow: 0 10px 24px rgba(18,104,232,.18);
+        margin-top: 4px;
+    }
+    .hero svg { width: 32px; height: 32px; color: #1268e8; }
+    h1 { font-size: 21px; font-weight: 700; letter-spacing: .3px; margin-top: 12px; }
+    .lead { font-size: 12.5px; color: var(--ink-2); margin-top: 5px; }
+    .path-pill {
+        margin-top: 11px; max-width: 100%;
+        display: flex; align-items: center; gap: 8px;
+        background: #fff; border: 1px solid var(--line);
+        border-radius: 10px; padding: 8px 13px;
+        font-size: 12px; color: var(--ink-2);
+        box-shadow: 0 4px 12px rgba(16,58,122,.05);
+        min-width: 0;
+    }
+    .path-pill svg { width: 14px; height: 14px; color: var(--primary); flex: 0 0 auto; }
+    .path-pill span {
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        font-family: Consolas, "Segoe UI", monospace; font-size: 11.5px;
+    }
+    .card {
+        width: 100%;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: 0 8px 22px rgba(16,58,122,.07);
+    }
+    .list { margin-top: 12px; padding: 10px 16px; }
+    .item {
+        display: flex; align-items: center; gap: 9px;
+        font-size: 12.5px; color: var(--ink-2);
+        padding: 5px 0;
+    }
+    .dot {
+        width: 18px; height: 18px; border-radius: 50%;
+        background: #e7f1ff; color: var(--primary-dark);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 10px; font-weight: 700; flex: 0 0 auto;
+    }
+    .notice {
+        margin-top: 9px; width: 100%;
+        display: flex; align-items: center; gap: 7px;
+        font-size: 11.5px; color: #9a5b12;
+        background: #fff8ec; border: 1px solid #f7e3bf;
+        border-radius: 9px; padding: 7px 12px;
+    }
+    .notice svg { width: 14px; height: 14px; flex: 0 0 auto; color: #d98516; }
+    .actions {
+        margin-top: auto; padding-top: 12px;
+        display: flex; gap: 10px; width: 100%; justify-content: flex-end;
+    }
+    .actions.single { justify-content: center; }
+    .btn {
+        height: 39px; padding: 0 22px;
+        border-radius: 10px; border: 1px solid transparent;
+        font-size: 13.5px; font-weight: 600; font-family: inherit;
+        cursor: pointer; outline: none; white-space: nowrap; flex: 0 0 auto;
+        transition: transform .12s ease, box-shadow .18s ease, background .18s ease, filter .18s ease;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn.ghost { background: #fff; border-color: #d7e4f5; color: var(--ink-2); }
+    .btn.ghost:hover { background: #f4f8ff; border-color: #c3d8f0; }
+    .btn.danger {
+        background: linear-gradient(135deg, var(--danger), var(--primary-2));
+        color: #fff;
+        box-shadow: 0 8px 18px rgba(18,104,232,.28);
+    }
+    .btn.danger:hover { filter: brightness(1.04); box-shadow: 0 10px 22px rgba(18,104,232,.36); transform: translateY(-1px); }
+    .btn.primary {
+        background: linear-gradient(135deg, var(--primary), var(--primary-2));
+        color: #fff;
+        box-shadow: 0 8px 18px rgba(18,104,232,.28);
+    }
+    .btn.primary:hover { filter: brightness(1.04); box-shadow: 0 10px 22px rgba(18,104,232,.36); transform: translateY(-1px); }
+
+    .ring {
+        position: relative; width: 68px; height: 68px; margin-top: 24px;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .ring::before {
+        content: ""; position: absolute; inset: 0; border-radius: 50%;
+        border: 4px solid #d9e8fb; border-top-color: var(--primary);
+        animation: spin 1s linear infinite;
+    }
+    .ring .core {
+        width: 46px; height: 46px; border-radius: 50%;
+        background: #fff; display: flex; align-items: center; justify-content: center;
+        color: var(--primary); box-shadow: inset 0 0 0 1px var(--line);
+    }
+    .ring svg { width: 22px; height: 22px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    h2 { font-size: 18px; font-weight: 700; margin-top: 14px; }
+    .sub { font-size: 12.5px; color: var(--ink-2); margin-top: 5px; text-align: center; }
+    .steps { width: 100%; margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .step {
+        display: flex; align-items: center; gap: 11px;
+        padding: 9px 14px; border-radius: 11px;
+        border: 1px solid var(--line); background: #fff;
+        opacity: .55; transition: all .25s ease;
+    }
+    .step.active {
+        opacity: 1; border-color: #bfd9f8; background: #f4f9ff;
+        box-shadow: 0 6px 16px rgba(18,104,232,.09);
+    }
+    .step.done { opacity: 1; }
+    .step-ic {
+        width: 24px; height: 24px; border-radius: 50%;
+        background: #eef4fc; flex: 0 0 auto;
+        display: flex; align-items: center; justify-content: center;
+        color: var(--ink-3);
+    }
+    .step.active .step-ic { background: #dfedff; color: var(--primary-dark); }
+    .step.active .step-ic::after {
+        content: ""; width: 12px; height: 12px; border-radius: 50%;
+        border: 2px solid #b9d5f7; border-top-color: var(--primary);
+        animation: spin .8s linear infinite;
+    }
+    .step.done .step-ic { background: var(--primary); color: #fff; }
+    .step.done .step-ic::after { content: "✓"; font-size: 12px; font-weight: 700; }
+    .step b { display: block; font-size: 12.5px; font-weight: 600; }
+    .step small { display: block; font-size: 11px; color: var(--ink-3); margin-top: 1px; }
+    .progress {
+        width: 100%; height: 8px; border-radius: 99px;
+        background: #e1ebf8; margin-top: 16px; overflow: hidden;
+    }
+    .progress .bar {
+        height: 100%; width: 8%; border-radius: 99px;
+        background: linear-gradient(90deg, var(--primary), var(--primary-2));
+        transition: width .45s ease; position: relative; overflow: hidden;
+    }
+    .progress .bar::after {
+        content: ""; position: absolute; inset: 0;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent);
+        animation: shimmer 1.4s infinite;
+    }
+    @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+    .result-ic {
+        width: 72px; height: 72px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        margin-top: 16px;
+        animation: pop .38s cubic-bezier(.2,1.2,.3,1) both;
+    }
+    @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .result-ic.success {
+        background: linear-gradient(135deg, #e2f0ff, #cfe4ff);
+        color: var(--primary-dark);
+        box-shadow: 0 12px 24px rgba(18,104,232,.19);
+    }
+    .result-ic.fail {
+        background: linear-gradient(135deg, #fff4e3, #ffe9c9);
+        color: #c47a16;
+        box-shadow: 0 12px 24px rgba(196,122,22,.16);
+    }
+    .result-ic svg { width: 34px; height: 34px; }
+    .summary { margin-top: 17px; padding: 10px 17px; width: 100%; }
+    .summary .row {
+        display: flex; justify-content: space-between; align-items: center;
+        font-size: 12px; color: var(--ink-2); padding: 4.5px 0;
+    }
+    .summary .row b { font-weight: 600; color: var(--ink); }
+    .summary .row .ok { color: var(--primary-dark); font-weight: 600; }
+    .error-detail {
+        margin-top: 12px; width: 100%; max-height: 74px; overflow: auto;
+        background: #fffaf1; border: 1px solid #f5e2bf;
+        border-radius: 10px; padding: 9px 12px;
+        font-size: 11.5px; color: #8a5a14; line-height: 1.6;
+        user-select: text; white-space: pre-wrap; word-break: break-all;
+    }
+</style>
+</head>
+<body>
+<main class="shell">
+    <!-- 确认卸载 -->
+    <section id="pageConfirm" class="page active">
+        <div class="hero">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 7h16"/>
+                <path d="M9.5 7V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2V7"/>
+                <path d="M6.5 7l.9 12.1c.1.9.8 1.6 1.7 1.6h5.8c.9 0 1.6-.7 1.7-1.6L17.5 7"/>
+                <path d="M10 11.5v5M14 11.5v5"/>
+            </svg>
+        </div>
+        <h1>卸载 {{APP_NAME}}</h1>
+        <p class="lead">即将从您的计算机中移除 {{APP_NAME}} 管理后台</p>
+        <div class="path-pill" title="安装目录">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+            </svg>
+            <span id="installDirText">正在读取安装目录…</span>
+        </div>
+        <div class="card list">
+            <div class="item"><span class="dot">✓</span>停止运行中的后台服务与启动器进程</div>
+            <div class="item"><span class="dot">✓</span>删除安装目录中的程序文件、配置与数据库</div>
+            <div class="item"><span class="dot">✓</span>移除桌面与开始菜单快捷方式及浏览器缓存</div>
+        </div>
+        <div class="notice">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 9v4M12 17h.01"/>
+                <path d="M10.3 3.9 2.6 17.3A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.7L13.7 3.9a2 2 0 0 0-3.4 0z"/>
+            </svg>
+            卸载后程序数据不可恢复，请确认已完成必要备份
+        </div>
+        <div class="actions">
+            <button id="btnCancel" class="btn ghost">取消</button>
+            <button id="btnConfirm" class="btn danger">确认卸载</button>
+        </div>
+    </section>
+
+    <!-- 卸载中 -->
+    <section id="pageRunning" class="page">
+        <div class="ring">
+            <div class="core">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 7h16"/>
+                    <path d="M9.5 7V5.2c0-.7.5-1.2 1.2-1.2h2.6c.7 0 1.2.5 1.2 1.2V7"/>
+                    <path d="M6.5 7l.9 12.1c.1.9.8 1.6 1.7 1.6h5.8c.9 0 1.6-.7 1.7-1.6L17.5 7"/>
+                </svg>
+            </div>
+        </div>
+        <h2>正在卸载 {{APP_NAME}}</h2>
+        <p class="sub" id="runText">请稍候，正在停止服务并清理程序文件…</p>
+        <div class="steps">
+            <div class="step" data-step="stop">
+                <span class="step-ic"></span>
+                <div><b>停止后台服务</b><small>结束正在运行的服务与启动器进程</small></div>
+            </div>
+            <div class="step" data-step="clean">
+                <span class="step-ic"></span>
+                <div><b>清理快捷方式与数据</b><small>移除桌面 / 开始菜单快捷方式与浏览器缓存</small></div>
+            </div>
+            <div class="step" data-step="delete">
+                <span class="step-ic"></span>
+                <div><b>删除程序文件</b><small>清理安装目录中的程序、配置与数据库</small></div>
+            </div>
+        </div>
+        <div class="progress"><div class="bar" id="bar"></div></div>
+    </section>
+
+    <!-- 卸载完成 -->
+    <section id="pageDone" class="page">
+        <div class="result-ic success">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4.5 12.5l5 5 10-11"/>
+            </svg>
+        </div>
+        <h2>卸载完成</h2>
+        <p class="sub">{{APP_NAME}} 已从您的计算机中成功移除</p>
+        <div class="card summary">
+            <div class="row"><span>后台服务与启动器</span><span class="ok">已停止</span></div>
+            <div class="row"><span>程序文件、配置与数据库</span><span class="ok">已删除</span></div>
+            <div class="row"><span>快捷方式与本地浏览器缓存</span><span class="ok">已清理</span></div>
+        </div>
+        <div class="actions single">
+            <button id="btnDone" class="btn primary">完成</button>
+        </div>
+    </section>
+
+    <!-- 部分清理失败 -->
+    <section id="pageFailed" class="page">
+        <div class="result-ic fail">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 8v5M12 17h.01"/>
+                <path d="M10.3 3.9 2.6 17.3A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.7L13.7 3.9a2 2 0 0 0-3.4 0z"/>
+            </svg>
+        </div>
+        <h2>部分文件未能删除</h2>
+        <p class="sub" id="failText">程序已停止运行，关闭此窗口后将自动重试清理残留文件。</p>
+        <div class="error-detail" id="failDetail"></div>
+        <div class="actions single">
+            <button id="btnCloseFail" class="btn primary">关闭</button>
+        </div>
+    </section>
+</main>
+
+<script>
+(function () {
+    var bridge = window.chrome && window.chrome.webview;
+    function $(id) { return document.getElementById(id); }
+    var stepOrder = ['stop', 'clean', 'delete'];
+    var stepProgress = { stop: 14, clean: 38, delete: 55 };
+    var currentStep = '';
+
+    function show(pageId) {
+        var pages = document.querySelectorAll('.page');
+        for (var i = 0; i < pages.length; i++) {
+            pages[i].classList.remove('active');
+        }
+        $(pageId).classList.add('active');
+    }
+    function setStep(key) {
+        currentStep = key;
+        var activeIdx = stepOrder.indexOf(key);
+        for (var i = 0; i < stepOrder.length; i++) {
+            var k = stepOrder[i];
+            var el = document.querySelector('.step[data-step="' + k + '"]');
+            if (!el) { continue; }
+            el.classList.remove('active', 'done');
+            if (k === key) {
+                el.classList.add('active');
+            } else if (activeIdx > i) {
+                el.classList.add('done');
+            }
+        }
+        $('bar').style.width = (stepProgress[key] || 12) + '%';
+    }
+    function finishSteps() {
+        for (var i = 0; i < stepOrder.length; i++) {
+            var el = document.querySelector('.step[data-step="' + stepOrder[i] + '"]');
+            if (el) {
+                el.classList.remove('active');
+                el.classList.add('done');
+            }
+        }
+        $('bar').style.width = '100%';
+    }
+    function send(action) {
+        if (bridge) {
+            bridge.postMessage(action);
+        }
+    }
+
+    $('btnCancel').onclick = function () { send('cancel'); };
+    $('btnConfirm').onclick = function () {
+        show('pageRunning');
+        setStep('stop');
+        send('confirm');
+    };
+    $('btnDone').onclick = function () { send('finish'); };
+    $('btnCloseFail').onclick = function () { send('finish'); };
+
+    if (bridge) {
+        bridge.addEventListener('message', function (e) {
+            var d = e.data;
+            if (typeof d === 'string') {
+                try { d = JSON.parse(d); } catch (_) { return; }
+            }
+            if (!d || !d.event) { return; }
+            if (d.event === 'init') {
+                $('installDirText').textContent = d.dir || '';
+            } else if (d.event === 'step') {
+                if (d.key) { setStep(d.key); }
+                if (d.text) { $('runText').textContent = d.text; }
+            } else if (d.event === 'done') {
+                finishSteps();
+                setTimeout(function () {
+                    if (d.ok) {
+                        show('pageDone');
+                    } else {
+                        $('failText').textContent = d.message || '程序已停止运行，关闭此窗口后将自动重试清理残留文件。';
+                        $('failDetail').textContent = (d.leftovers && d.leftovers.length ? d.leftovers.join('\n') : (d.dir || ''));
+                        show('pageFailed');
+                    }
+                }, 420);
+            }
+        });
+    }
+    send('ready');
+})();
+</script>
+</body>
+</html>

@@ -43,6 +43,8 @@ class Layouts
             'sideGradients' => static::sideGradientPresets(),
             // 是否折叠菜单
             'collapse' => false,
+            // 侧边栏广告弹窗组件接口地址，接口通过 display 返回 Vue 组件页面，弹窗由组件自行设计实现
+            'sidebarAdDialogUrl' => Url::make('Index/sidebarAdDialog')->plugin('xbCode')->module('admin')->get(),
             // 布局配置，根据布局模式动态加载
             'layouts' => [
                 // ------------------------------ 默认布局 ------------------------------

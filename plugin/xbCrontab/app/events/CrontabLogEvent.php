@@ -11,6 +11,7 @@
 namespace plugin\xbCrontab\app\events;
 
 use plugin\xbCrontab\app\model\CrontabLog;
+use plugin\xbCrontab\event\CrontabLogEvent as CrontabLogRecordEvent;
 
 /**
  * 定时任务日志事件
@@ -28,6 +29,41 @@ class CrontabLogEvent
      */
     public function delete(array $crontab)
     {
-        CrontabLog::where('crontab_id', $crontab['id'])->delete();
+        $crontabId = (int) ($crontab['id'] ?? 0);
+        $adminId = (int) (request()?->uid ?? 0);
+        $lastId = 0;
+        while (true) {
+            $rows = CrontabLog::where('crontab_id', $crontabId)
+                ->where('id', '>', $lastId)
+                ->order('id asc')
+                ->limit(500)
+                ->select()
+                ->toArray();
+            if (empty($rows)) {
+                break;
+            }
+            $ids = [];
+            foreach ($rows as $row) {
+                $ids[] = (int) $row['id'];
+                // 删除前事件（按单条语义逐条派发）
+                CrontabLogRecordEvent::dispatch(CrontabLogRecordEvent::BEFORE_DEL, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $row['id'],
+                    'crontab_id' => $crontabId,
+                    'before' => $row,
+                ]);
+            }
+            $lastId = max($ids);
+            CrontabLog::whereIn('id', $ids)->delete();
+            foreach ($rows as $row) {
+                // 删除后事件
+                CrontabLogRecordEvent::dispatch(CrontabLogRecordEvent::AFTER_DEL, [
+                    'admin_id' => $adminId,
+                    'id' => (int) $row['id'],
+                    'crontab_id' => $crontabId,
+                    'before' => $row,
+                ]);
+            }
+        }
     }
 }

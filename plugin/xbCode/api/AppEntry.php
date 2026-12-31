@@ -620,6 +620,30 @@ class AppEntry implements JsonSerializable
     }
 
     /**
+     * 读取项目根 composer.json 中的 version
+     * 结果按进程静态缓存，避免每次请求重复读盘解析
+     * @return string
+     * @copyright 贵州积木云网络科技有限公司
+     * @author 楚羽幽 958416459@qq.com
+     */
+    protected static function getWebVersion(): string
+    {
+        static $version = null;
+        if ($version !== null) {
+            return $version;
+        }
+        $version = '';
+        $path = base_path() . '/composer.json';
+        if (is_file($path) && is_readable($path)) {
+            $data = json_decode((string) file_get_contents($path), true);
+            if (is_array($data) && isset($data['version'])) {
+                $version = (string) $data['version'];
+            }
+        }
+        return $version;
+    }
+
+    /**
      * 获取站点配置
      * @return array
      * @copyright 贵州积木云网络科技有限公司
@@ -632,8 +656,8 @@ class AppEntry implements JsonSerializable
         $data = array_merge($data, $this->system);
         // 组织及备案信息
         $data = array_merge($data, $this->webIcp);
-        // 版本信息
-        $data['web_version'] = PluginsApi::make()->get('xbCode')['version'] ?? '';
+        // 版本信息（取项目根 composer.json 的 version）
+        $data['web_version'] = static::getWebVersion();
         // 工具栏列表
         $data['toolbar'] = $this->toolbar;
         // 登录页数据
